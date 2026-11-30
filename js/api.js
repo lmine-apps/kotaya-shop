@@ -298,6 +298,8 @@
         for (var i = 0; i < need.length; i++) if (!String(q[need[i]] || '').trim()) return { ok: false, error: 'missing' };
         if (p.rice && q.rice !== '玄米' && q.rice !== '白米') return { ok: false, error: 'missing' };
         if (q.pay !== 'card' && q.pay !== 'bank') return { ok: false, error: 'missing' };
+        // カードの支払い待ちは1人1つだけ（本番のGASと同じ）
+        d.orders.forEach(function (x) { if (x.uid === q.uid && x.status === 'hold') { x.status = 'cancelled'; note(x, 'お客様', '注文し直し'); } });
         d.seq += 1;
         var o = {
           id: 'K' + ('000' + d.seq).slice(-4), uid: q.uid, product: p.id, price: p.price,
