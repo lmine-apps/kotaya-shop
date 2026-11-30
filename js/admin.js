@@ -1,34 +1,133 @@
 /* ============================================================
  *  こた家 ご注文アプリ｜管理アプリ（admin.html）
  *  ご注文の確認・入金確認・発送済み・商品と在庫・設定
- *  使えるのは、管理者として登録された方だけです（判定はGAS側）。
+ *
+ *  ログインID と パスワード で入ります（判定はGAS側）。
+ *    はじめては「初期パスワード」で入り、その場で自分のパスワードに変えます。
+ *    一度入ると、その端末は30日のあいだ覚えています。
  * ============================================================ */
 (function () {
   'use strict';
   var A = window.App, esc = A.esc, yen = A.yen, $ = A.$, $all = A.$all;
   var view = $('#view');
-  var uid = A.pickUid();
-  var S = { tab: 'orders', filter: 'paid', q: '', d: null };
+  var TOKEN_KEY = 'kotaya_admin_token';
+  var S = { tab: 'orders', filter: 'paid', q: '', d: null, token: getToken() };
 
   A.chrome(0);
   $all('.tab').forEach(function (t) {
     t.onclick = function () {
+      if (!S.d) return;
       S.tab = t.getAttribute('data-tab');
       $all('.tab').forEach(function (x) { x.classList.toggle('is-on', x === t); });
       draw(); window.scrollTo(0, 0);
     };
   });
 
-  load();
+  if (S.token) load(); else showLogin();
+
+  function getToken() { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } }
+  function setToken(t) {
+    S.token = t || '';
+    try { if (t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+  }
+
+  /* ---------------- ログイン ---------------- */
+
+  function showLogin(msg) {
+    S.d = null; $('#me').textContent = '';
+    $('.tabs').hidden = true;
+    view.innerHTML =
+      '<div class="box" style="max-width:420px;margin:28px auto 0"><p class="sec" style="margin-top:0">ログイン</p>' +
+      (msg ? '<p class="err">' + esc(msg) + '</p>' : '') +
+      '<form id="login" novalidate>' +
+      '<div class="field"><label class="field__label" for="lg-id">ログインID</label>' +
+      '<input class="input" id="lg-id" autocomplete="username" autocapitalize="none" spellcheck="false"></div>' +
+      '<div class="field"><label class="field__label" for="lg-pw">パスワード</label>' +
+      '<input class="input" id="lg-pw" type="password" autocomplete="current-password"></div>' +
+      '<p class="err" id="lg-err" hidden></p>' +
+      '<div class="btns" style="margin-top:8px"><button type="submit" class="btn btn--sm">ログイン</button></div></form>' +
+      '<p class="help">パスワードを忘れたときは、ほかの管理者に「初期パスワードに戻して」と頼んでください。</p>' +
+      (A.MOCK ? '<div class="demo-box">デモ用：ログインID <b>kota</b>（または rio / toru）、パスワード <b>demo1234</b></div>' : '') +
+      '</div>';
+    $('#lg-id').focus();
+    $('#login').onsubmit = function (e) {
+      e.preventDefault();
+      var btn = this.querySelector('button'), err = $('#lg-err');
+      var id = $('#lg-id').value.trim(), pw = $('#lg-pw').value;
+      if (!id || !pw) { err.hidden = false; err.textContent = 'ログインIDとパスワードを入れてください。'; return; }
+      btn.disabled = true; err.hidden = true;
+      A.api('admin_login', { login: id, password: pw }).then(function (r) {
+        btn.disabled = false;
+        if (!r.ok) {
+          err.hidden = false;
+          err.textContent = {
+            locked: '何度もまちがえたため、15分ほどお休みしています。少し待ってから、もう一度お試しください。',
+            no_initial: '初期パスワードがまだ設定されていません。とーるさんにご連絡ください。'
+          }[r.error] || 'ログインIDかパスワードがちがいます。';
+          return;
+        }
+        setToken(r.token);
+        if (r.must_change) return showChange(true);
+        load();
+      }).catch(function () { btn.disabled = false; err.hidden = false; err.textContent = '通信できませんでした。もう一度お試しください。'; });
+    };
+  }
+
+  /* パスワードの変更。first=true のときは、初期パスワードで入った直後（変えるまで先に進めません） */
+  function showChange(first) {
+    S.d = null;
+    $('.tabs').hidden = true;
+    view.innerHTML =
+      '<div class="box" style="max-width:420px;margin:28px auto 0"><p class="sec" style="margin-top:0">' + (first ? 'パスワードを決めてください' : 'パスワードの変更') + '</p>' +
+      (first ? '<p class="help" style="margin:0 0 12px">いまは初期パスワードで入っています。あなただけのパスワードに変えてから、お使いください。</p>' : '') +
+      '<form id="chg" novalidate>' +
+      '<div class="field"><label class="field__label" for="pw-cur">いまのパスワード' + (first ? '（初期パスワード）' : '') + '</label>' +
+      '<input class="input" id="pw-cur" type="password" autocomplete="current-password"></div>' +
+      '<div class="field"><label class="field__label" for="pw-new">新しいパスワード（8文字以上）</label>' +
+      '<input class="input" id="pw-new" type="password" autocomplete="new-password"></div>' +
+      '<div class="field"><label class="field__label" for="pw-new2">新しいパスワード（もう一度）</label>' +
+      '<input class="input" id="pw-new2" type="password" autocomplete="new-password"></div>' +
+      '<p class="err" id="pw-err" hidden></p>' +
+      '<div class="btns" style="margin-top:8px"><button type="submit" class="btn btn--sm">変更する</button>' +
+      (first ? '' : '<button type="button" class="btn btn--ghost" id="pw-back">やめる</button>') + '</div></form></div>';
+    if ($('#pw-back')) $('#pw-back').onclick = load;
+    $('#chg').onsubmit = function (e) {
+      e.preventDefault();
+      var err = $('#pw-err'), btn = this.querySelector('button[type=submit]');
+      var cur = $('#pw-cur').value, nw = $('#pw-new').value, nw2 = $('#pw-new2').value;
+      function bad(m) { err.hidden = false; err.textContent = m; }
+      if (nw.length < 8) return bad('新しいパスワードは、8文字以上にしてください。');
+      if (nw !== nw2) return bad('新しいパスワードが、2回で一致しません。');
+      if (nw === cur) return bad('いまと同じパスワードには変えられません。');
+      btn.disabled = true;
+      A.api('admin_password', { token: S.token, current: cur, next: nw }).then(function (r) {
+        btn.disabled = false;
+        if (!r.ok) {
+          if (r.error === 'login') return showLogin('もう一度ログインしてください。');
+          return bad({ bad_current: 'いまのパスワードがちがいます。', too_short: '新しいパスワードは、8文字以上にしてください。',
+                       same_as_initial: '初期パスワードと同じものは使えません。' }[r.error] || '変更できませんでした。');
+        }
+        A.toast('パスワードを変えました');
+        load();
+      }).catch(function () { btn.disabled = false; bad('通信できませんでした。もう一度お試しください。'); });
+    };
+  }
+
+  function logout() {
+    A.api('admin_logout', { token: S.token }).catch(function () {});
+    setToken('');
+    showLogin();
+  }
 
   function load() {
-    return A.api('admin_all', { uid: uid }).then(function (r) {
+    return A.api('admin_all', { token: S.token }).then(function (r) {
       if (!r.ok) {
-        view.innerHTML = '<div class="box center"><b>このページは、管理者の方だけが開けます。</b><p class="help">こた家の公式LINEの「管理アプリ」ボタンから開いてください。</p>' +
-          (uid ? '<p class="help">はじめての方は、下の文字を管理の担当者に伝えて、登録してもらってください。<br><b style="word-break:break-all">' + esc(uid) + '</b></p>' : '') + '</div>';
-        return;
+        if (r.error === 'must_change') return showChange(true);
+        setToken('');
+        return showLogin(r.error === 'login' ? '' : '読み込めませんでした。もう一度ログインしてください。');
       }
       S.d = r; $('#me').textContent = r.me + ' で操作中';
+      $('.tabs').hidden = false;
       draw();
     }).catch(function () {
       view.innerHTML = '<div class="box center"><b>読み込めませんでした</b><div class="btns"><button class="btn btn--sm" onclick="location.reload()">もう一度読み込む</button></div></div>';
@@ -36,8 +135,11 @@
   }
 
   function act(action, data, msg) {
-    return A.api(action, Object.assign({ uid: uid }, data)).then(function (r) {
-      if (!r.ok) { A.toast('うまくいきませんでした。画面を読み直します'); return load(); }
+    return A.api(action, Object.assign({ token: S.token }, data)).then(function (r) {
+      if (!r.ok) {
+        if (r.error === 'login') { setToken(''); return showLogin('もう一度ログインしてください。'); }
+        A.toast('うまくいきませんでした。画面を読み直します'); return load();
+      }
       A.toast(msg);
       return load();
     });
@@ -229,8 +331,16 @@
       opt('rd', 'always', s.remain_display, 'いつも出す') + opt('rd', 'few', s.remain_display, '残り5以下だけ出す') + opt('rd', 'none', s.remain_display, '出さない') +
       '</div><p class="help">「売り切れ」の表示は、どれを選んでも出ます。</p></div>' +
       '<div class="btns"><button class="btn btn--sm" id="save">設定を保存する</button></div>' +
-      '<p class="sec">管理者</p><div class="box">' + S.d.admins.map(esc).join('　／　') +
-      '<p class="help">管理者の追加・変更は、スプレッドシートの「管理者」シートで行います。</p></div>' +
+      '<p class="sec">あなたのログイン</p><div class="box"><p style="margin:0 0 10px">' + esc(S.d.me) + '（ログインID：' + esc(S.d.me_login) + '）</p>' +
+      '<div class="ord__btns" style="margin-top:0"><button class="btn btn--sm" id="chgpw">パスワードを変更する</button>' +
+      '<button class="btn btn--sm btn--ghost" id="logout">ログアウト</button></div></div>' +
+      '<p class="sec">管理者</p><div class="box">' + S.d.admins.map(function (a) {
+        return '<div class="stock" style="grid-template-columns:1fr auto"><span><b>' + esc(a.name) + '</b>　<small>ID：' + esc(a.login) + '</small>' +
+          (a.initial ? '　<span class="badge badge--wait">初期パスワードのまま</span>' : '') + '</span>' +
+          (a.is_me || a.initial ? '<span></span>' : '<button class="btn btn--sm btn--ghost" style="width:auto;min-height:36px;font-size:13px;margin:0" data-reset="' + esc(a.login) + '">初期パスワードに戻す</button>') + '</div>';
+      }).join('') +
+      '<p class="help">パスワードを忘れた方がいたら、「初期パスワードに戻す」を押してください。その方は、初期パスワードで入り直して、新しいパスワードを決めます。<br>' +
+      '管理者の追加・削除は、スプレッドシートの「管理者」シートで行います（お名前とログインIDを1行ずつ）。</p></div>' +
       (A.MOCK ? '<p class="sec">デモ用</p><div class="box"><p class="help" style="margin:0 0 10px">見本のご注文と設定を、最初の状態に戻します。</p>' +
         '<button class="btn btn--sm btn--danger" id="reset">見本のデータを最初に戻す</button></div>' : '');
     $('#save').onclick = function () {
@@ -239,6 +349,17 @@
         remain_display: $('input[name=rd]:checked').value
       } }, '設定を保存しました');
     };
+    $('#chgpw').onclick = function () { showChange(false); };
+    $('#logout').onclick = logout;
+    $all('[data-reset]').forEach(function (b) {
+      b.onclick = function () {
+        var login = b.getAttribute('data-reset');
+        var a = S.d.admins.filter(function (x) { return x.login === login; })[0];
+        A.ask({ title: (a ? a.name : login) + ' のパスワードを、初期パスワードに戻しますか？',
+                body: 'その方は、いまのパスワードでは入れなくなります。初期パスワードで入り直して、新しいパスワードを決めます。', yes: '戻す' })
+          .then(function (y) { if (y) act('admin_reset_password', { login: login }, '初期パスワードに戻しました'); });
+      };
+    });
     if (A.MOCK) $('#reset').onclick = function () {
       A.ask({ title: '見本のデータを最初に戻しますか？', yes: '戻す' }).then(function (y) { if (y) act('mock_reset', {}, '最初の状態に戻しました'); });
     };

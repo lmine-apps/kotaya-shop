@@ -125,7 +125,7 @@
    *  本番のGASも、同じ action 名・同じ形の返事で作ります。
    * ============================================================ */
   var Mock = (function () {
-    var KEY = 'kotaya_mock_v1';
+    var KEY = 'kotaya_mock_v2';
     var HOLD_MIN = 15;   // カードの仮押さえ（分）
     var BANK_DAYS = 5;   // 振込の期限（日）
 
@@ -153,9 +153,9 @@
             pay_url: '', open_at: open, close_at: close, cap: 8, packs: 2, published: true, rice: true, order: 3 }
         ],
         admins: [
-          { name: 'コタさん', uid: 'demo-admin-kota' },
-          { name: 'りおさん', uid: 'demo-admin-rio' },
-          { name: 'とーるさん', uid: 'demo-admin-toru' }
+          { name: 'コタさん', login: 'kota' },
+          { name: 'りおさん', login: 'rio' },
+          { name: 'とーるさん', login: 'toru' }
         ],
         bank: { bank: '（デモ）○○銀行', branch: '○○支店', type: '普通', number: '0000000', holder: 'デモ コウザ' },
         seq: 6,
@@ -260,13 +260,12 @@
       return out;
     }
 
-    function isAdmin(d, uid) {
-      return true; // デモでは誰でも入れます。本番は管理者シートの uid と照らします。
+    function adminOf(d, token) {
+      var login = String(token || '').replace(/^demo-/, '');
+      return d.admins.filter(function (x) { return x.login === login; })[0] || null;
     }
-    function who(d, uid) {
-      var a = d.admins.filter(function (x) { return x.uid === uid; })[0];
-      return a ? a.name : 'デモ';
-    }
+    function isAdmin(d, token) { return !!adminOf(d, token); }
+    function who(d, token) { var a = adminOf(d, token); return a ? a.name : 'デモ'; }
     function find(d, id) { return d.orders.filter(function (o) { return o.id === id; })[0]; }
     function note(o, by, what) { o.log = o.log || []; o.log.push({ at: iso(new Date()), by: by, what: what }); }
 
@@ -283,7 +282,8 @@
           pending: mine.filter(function (o) { return o.status === 'hold' || (o.status === 'bank_wait' && !o.bank_kana); })
             .map(function (o) { return publicOrder(d, o); }),
           last: last ? { name: last.name, kana: last.kana, email: last.email, tel: last.tel, zip: last.zip, address: last.address } : null,
-          has_orders: mine.some(function (o) { return o.status !== 'expired' && o.status !== 'cancelled'; })
+          orders: mine.filter(function (o) { return o.status !== 'expired' && o.status !== 'cancelled'; })
+            .map(function (o) { return publicOrder(d, o); }).reverse()
         };
       },
 
@@ -345,12 +345,29 @@
         return { ok: true };
       },
 
-      /* ---- ここから管理アプリ ---- */
+      /* ---- ここから管理アプリ ----
+       *  デモでは、ログインID kota / rio / toru、パスワード demo1234 で入れます。
+       *  本番は、GASが管理者シートとパスワードを照らします。 */
+
+      admin_login: function (d, q) {
+        var a = d.admins.filter(function (x) { return x.login === String(q.login || '').toLowerCase(); })[0];
+        if (!a || q.password !== 'demo1234') return { ok: false, error: 'bad_login' };
+        return { ok: true, token: 'demo-' + a.login, name: a.name, must_change: false };
+      },
+      admin_password: function (d, q) {
+        if (q.current !== 'demo1234') return { ok: false, error: 'bad_current' };
+        if (String(q.next || '').length < 8) return { ok: false, error: 'too_short' };
+        return { ok: true };
+      },
+      admin_logout: function () { return { ok: true }; },
+      admin_reset_password: function () { return { ok: true }; },
 
       admin_all: function (d, q) {
-        if (!isAdmin(d, q.uid)) return { ok: false, error: 'forbidden' };
+        if (!isAdmin(d, q.token)) return { ok: false, error: 'login' };
+        var meA = adminOf(d, q.token);
         return {
-          ok: true, me: who(d, q.uid), settings: d.settings, admins: d.admins.map(function (a) { return a.name; }),
+          ok: true, me: who(d, q.token), me_login: meA.login, settings: d.settings,
+          admins: d.admins.map(function (a) { return { name: a.name, login: a.login, is_me: a === meA, initial: false }; }),
           products: d.products.slice().sort(function (a, b) { return a.order - b.order; }).map(function (p) {
             var r = remainOf(d, p);
             return Object.assign({}, p, { sold: sold(d, p), remain: isFinite(r) ? r : null, status: statusOf(d, p) });
@@ -366,7 +383,7 @@
       admin_bank_ok: function (d, q) {
         var o = find(d, q.order_id);
         if (!o || o.pay !== 'bank' || (o.status !== 'bank_wait' && o.status !== 'expired')) return { ok: false, error: 'not_found' };
-        o.status = 'paid'; o.paid_at = iso(new Date()); note(o, who(d, q.uid), '入金確認'); save(d);
+        o.status = 'paid'; o.paid_at = iso(new Date()); note(o, who(d, q.token), '入金確認'); save(d);
         return { ok: true, line_sent: true };
       },
 
@@ -374,21 +391,21 @@
         var o = find(d, q.order_id);
         if (!o || o.status !== 'paid') return { ok: false, error: 'not_found' };
         o.status = 'shipped'; o.shipped_at = iso(new Date()); o.tracking = String(q.tracking || '').trim();
-        note(o, who(d, q.uid), '発送済み'); save(d);
+        note(o, who(d, q.token), '発送済み'); save(d);
         return { ok: true };
       },
 
       admin_unship: function (d, q) {
         var o = find(d, q.order_id);
         if (!o || o.status !== 'shipped') return { ok: false, error: 'not_found' };
-        o.status = 'paid'; o.shipped_at = ''; o.tracking = ''; note(o, who(d, q.uid), '発送済みを取り消し'); save(d);
+        o.status = 'paid'; o.shipped_at = ''; o.tracking = ''; note(o, who(d, q.token), '発送済みを取り消し'); save(d);
         return { ok: true };
       },
 
       admin_cancel: function (d, q) {
         var o = find(d, q.order_id);
         if (!o) return { ok: false, error: 'not_found' };
-        o.status = 'cancelled'; note(o, who(d, q.uid), '取り消し'); save(d);
+        o.status = 'cancelled'; note(o, who(d, q.token), '取り消し'); save(d);
         return { ok: true };
       },
 

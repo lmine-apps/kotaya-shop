@@ -1,5 +1,11 @@
 /* ============================================================
- *  こた家 ご注文アプリ｜ご注文ページ（index.html）
+ *  こた家 ご注文アプリ｜お客様のページ（index.html ひとつ）
+ *
+ *  URLは1つです。開いた方の状態で、最初の画面が変わります。
+ *    ご注文がまだない方       → メニューを選ぶ
+ *    ご注文がある方           → ご注文の確認（注文内容・発送の状況・追加で注文する）
+ *    ?new=1 または ?p=商品ID  → ご注文があっても、メニューを選ぶ画面から
+ *
  *  メニューを選ぶ → お届け先 → 内容の確認 → お支払い
  * ============================================================ */
 (function () {
@@ -24,8 +30,8 @@
       S.data = r;
       if (first) {
         if (r.last) S.form = Object.assign({}, r.last);
-        var pend = r.pending[0];
-        if (pend && A.qs.get('new') !== '1') { S.order = pend; return showPay(); }
+        var wantNew = A.qs.get('new') === '1' || !!A.qs.get('p');
+        if ((r.orders || []).length && !wantNew) return drawOrders();
         showSelect();
       } else if ($('#picks')) {
         drawPicks();
@@ -45,8 +51,9 @@
 
   function showSelect() {
     A.setStep(1);
+    $('#steps').hidden = false;
     $('#title').textContent = 'ご注文';
-    stopTimer();
+    stopTimer(); clearTimeout(S.reload);
     var ps = S.data.products;
     if (!ps.length) {
       view.innerHTML = '<div class="card center"><p class="card__title">ただいま、販売中の商品はありません</p>' +
@@ -64,13 +71,17 @@
       '<div id="formbox"></div>';
     drawPicks();
     drawForm();
+    bindOrdersLink();
     clearInterval(S.poll);
     S.poll = setInterval(function () { if ($('#picks')) load(false); }, CONFIG.POLL_INTERVAL);
   }
 
   function ordersLink() {
-    if (!S.data.has_orders) return '';
-    return '<p class="center" style="margin:16px 0 0"><a href="' + esc(A.link('kakunin.html')) + '">これまでのご注文を確認する</a></p>';
+    if (!(S.data.orders || []).length) return '';
+    return '<button type="button" class="textlink" data-orders>これまでのご注文を確認する</button>';
+  }
+  function bindOrdersLink() {
+    $all('[data-orders]').forEach(function (b) { b.onclick = showOrders; });
   }
 
   function tagOf(p) {
@@ -241,8 +252,9 @@
   }
 
   function showPay() {
-    clearInterval(S.poll);
+    clearInterval(S.poll); clearTimeout(S.reload);
     A.setStep(2);
+    $('#steps').hidden = false;
     $('#title').textContent = 'お支払い';
     window.scrollTo(0, 0);
     var o = S.order;
@@ -268,7 +280,7 @@
       location.href = url + (url.indexOf('?') > -1 ? '&' : '?') + 'uid=' + encodeURIComponent(S.uid);
     };
     if (A.MOCK) $('#mockpaid').onclick = function () {
-      A.api('mock_paid', { order_id: o.id }).then(function () { location.href = A.link('kakunin.html', { paid: o.id }); });
+      A.api('mock_paid', { order_id: o.id }).then(function () { location.href = A.link('index.html', { paid: o.id }); });
     };
     $('#release').onclick = release;
   }
@@ -295,7 +307,10 @@
         stopTimer();
         view.innerHTML = '<div class="card center"><p class="card__title">お取り置きの時間が過ぎました</p>' +
           '<p class="small center">お手数ですが、もう一度ご注文ください。<br>行き違いでお支払い済みでしたら、公式LINEにご連絡ください。</p>' +
-          '<div class="btns"><a class="btn btn--sm" href="' + esc(A.link('index.html', { 'new': 1 })) + '">もう一度注文する</a></div></div>';
+          '<div class="btns"><button type="button" class="btn btn--sm" id="again">もう一度注文する</button></div></div>';
+        $('#again').onclick = function () {
+          A.api('state', { uid: S.uid }).then(function (r) { if (r.ok) S.data = r; showSelect(); });
+        };
       }
     }
     tick(); S.timer = setInterval(tick, 1000);
@@ -343,6 +358,101 @@
     view.innerHTML =
       '<section class="card center"><p class="card__title">お振込名義を受け付けました</p>' +
       '<p class="small center"><b>' + A.fmtDate(o.expires_at) + '</b> までに、お振込みをお願いします。<br>ご入金を確認しだい、LINEでお知らせします。</p>' +
-      '<div class="btns"><a class="btn btn--sm" href="' + esc(A.link('kakunin.html')) + '">ご注文の内容・振込先を確認する</a></div></section>';
+      '<div class="btns"><button type="button" class="btn btn--sm" data-orders>ご注文の内容・振込先を確認する</button></div></section>';
+    bindOrdersLink();
+  }
+
+  /* ---------------- ご注文の確認（ご注文がある方の最初の画面） ---------------- */
+
+  var LABEL = {
+    hold: ['お支払いの確認中', 'wait'], bank_wait: ['ご入金待ち', 'wait'],
+    paid: ['発送の準備中', 'paid'], shipped: ['発送しました', 'ship']
+  };
+
+  /* 読み直してから出す */
+  function showOrders() {
+    stopTimer(); clearInterval(S.poll);
+    view.innerHTML = '<div class="loading"><span class="spin"></span>読み込んでいます</div>';
+    return A.api('state', { uid: S.uid }).then(function (r) {
+      if (!r.ok) throw 0;
+      S.data = r; drawOrders();
+    }).catch(function () {
+      view.innerHTML = '<div class="card center"><p class="card__title">読み込めませんでした</p>' +
+        '<div class="btns"><button class="btn btn--sm" onclick="location.reload()">もう一度読み込む</button></div></div>';
+    });
+  }
+
+  function drawOrders() {
+    stopTimer(); clearInterval(S.poll); clearTimeout(S.reload);
+    $('#steps').hidden = true;
+    $('#title').textContent = 'ご注文の確認';
+    window.scrollTo(0, 0);
+    var orders = S.data.orders || [];
+    if (!orders.length) return showSelect();
+
+    var justPaid = A.qs.get('paid'), head = '';
+    if (justPaid && orders.some(function (o) { return o.id === justPaid && o.status === 'paid'; })) {
+      head = '<div class="notice center"><strong>ご注文ありがとうございます。</strong><br>お支払いを確認しました。</div>';
+    }
+    var canBuy = (S.data.products || []).some(function (p) { return p.status === 'open'; });
+    view.innerHTML = head + orders.map(orderCard).join('') +
+      (canBuy
+        ? '<section class="card card--note center"><p class="card__title" style="margin-bottom:6px">もうひとつ、いかがですか？</p>' +
+          '<p class="small center" style="margin:0">1回のご注文は1メニュー1個です。<br>追加のご注文は、こちらからどうぞ。</p>' +
+          '<div class="btns" style="margin-top:16px"><button type="button" class="btn btn--sm" id="more">追加で注文する</button></div></section>'
+        : '');
+    if ($('#more')) $('#more').onclick = function () { S.picked = ''; showSelect(); };
+    $all('[data-go]').forEach(function (b) {
+      b.onclick = function () {
+        S.order = orders.filter(function (o) { return o.id === b.getAttribute('data-go'); })[0];
+        S.payUrl = '';
+        showPay();
+      };
+    });
+
+    /* 決済のすぐあとは、反映が少し遅れることがあるので、しばらく自動で読み直す */
+    var waiting = orders.some(function (o) { return o.status === 'hold'; });
+    if (waiting && (S.tries = (S.tries || 0) + 1) <= 20) {
+      S.reload = setTimeout(function () {
+        A.api('state', { uid: S.uid }).then(function (r) { if (r.ok && !$('#picks') && !$('#pay') && !$('#bk')) { S.data = r; drawOrders(); } });
+      }, 6000);
+    }
+  }
+
+  function track(o) {
+    var n = o.status === 'shipped' ? 3 : o.status === 'paid' ? 2 : 1;
+    return '<div class="track">' + ['ご注文', 'お支払い', '発送'].map(function (s, i) {
+      return '<div class="track__p' + (i < n ? ' is-done' : '') + '">' + s + '</div>';
+    }).join('') + '</div>';
+  }
+
+  function orderCard(o) {
+    var L = LABEL[o.status] || ['', 'off'];
+    var h = '<section class="card"><p style="margin:0 0 6px"><span class="badge badge--' + L[1] + '">' + L[0] + '</span></p>' +
+      '<p class="card__title" style="margin-bottom:4px">' + esc(o.product_name) + (o.rice ? '（' + esc(o.rice) + '）' : '') + '</p>' +
+      track(o) + '<dl class="rows">' +
+      row('ご注文番号', '<span class="num">' + esc(o.id) + '</span>') +
+      row('ご注文日', A.fmtDate(o.ordered_at)) +
+      row('金額', yen(o.price) + '<span style="font-weight:500;font-size:13px">（' + esc(CONFIG.TEXT.price_note) + '）</span>') +
+      row('お支払い', o.pay === 'card' ? 'クレジットカード' : '銀行振込') +
+      (o.name ? row('お届け先', esc(o.name) + ' 様<br>〒' + esc(o.zip) + '<br>' + esc(o.address)) : '');
+    if (o.status === 'shipped') {
+      h += row('発送日', A.fmtDate(o.shipped_at));
+      if (o.tracking) h += row('お問い合わせ番号', '<span class="num">' + esc(o.tracking) + '</span>');
+    }
+    h += '</dl>';
+    if (o.status === 'hold') {
+      h += '<p class="small">お支払いの確認に、少しお時間がかかることがあります。この画面は自動で更新されます。' +
+        'まだお支払いがお済みでない場合は、下のボタンからお進みください。</p>' +
+        '<div class="btns"><button type="button" class="btn btn--sm" data-go="' + esc(o.id) + '">お支払いに進む</button></div>';
+    }
+    if (o.status === 'bank_wait') {
+      var b = o.bank || {};
+      h += '<div class="notice"><strong>' + A.fmtDate(o.expires_at) + ' まで</strong>に、お振込みをお願いします。<br>' +
+        esc(b.bank) + ' ' + esc(b.branch) + '<br>' + esc(b.type) + ' <span class="num">' + esc(b.number) + '</span><br>' + esc(b.holder) + '</div>';
+      if (!o.bank_reported) h += '<div class="btns"><button type="button" class="btn btn--sm" data-go="' + esc(o.id) + '">お振込名義を知らせる</button></div>';
+    }
+    if (o.status === 'paid') h += '<p class="small">年内に順次発送します。発送しましたら、この画面の表示が「発送しました」に変わります。</p>';
+    return h + '</section>';
   }
 })();
