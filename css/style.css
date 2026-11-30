@@ -78,6 +78,8 @@ a { color: var(--accent); }
   color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer;
 }
 .pick__dot { flex: 0 0 24px; width: 24px; height: 24px; margin-right: 10px; border: 3px solid var(--brown); border-radius: 999px; background: #fff; }
+.pick__img { flex: 0 0 64px; width: 64px; height: 64px; margin-right: 10px; object-fit: cover; border-radius: 10px; border: 2px solid var(--line); background: #fff; }
+.pick.is-off .pick__img { filter: grayscale(.8); opacity: .6; }
 .pick__main { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; min-width: 0; }
 .pick__text { flex: 1 1 156px; min-width: 156px; }
 .pick__name { margin: 0; font-family: var(--f-head); font-size: 17px; font-weight: 700; letter-spacing: .04em; line-height: 1.55; }

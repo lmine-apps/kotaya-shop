@@ -104,7 +104,9 @@
       if (p.status === 'before') sub += '<br>' + esc(p.open_label) + ' から受付';
       return '<button type="button" class="pick' + (on ? ' is-on' : '') + (off ? ' is-off' : '') + '" data-id="' + esc(p.id) + '"' +
         (off ? ' disabled' : '') + ' aria-pressed="' + on + '">' +
-        '<span class="pick__dot"></span><span class="pick__main">' +
+        '<span class="pick__dot"></span>' +
+        (p.img ? '<img class="pick__img" src="' + esc(p.img) + '" alt="" loading="lazy" onerror="this.remove()">' : '') +
+        '<span class="pick__main">' +
         '<span class="pick__text"><span class="pick__name" style="display:block">' + esc(p.name) + tagOf(p) + '</span>' +
         '<span class="pick__sub" style="display:block">' + sub + '</span></span>' +
         '<span class="pick__side"><span class="pick__price" style="display:block">' + yen(p.price) + '</span>' +

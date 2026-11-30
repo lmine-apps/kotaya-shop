@@ -20,6 +20,15 @@
     });
   }
   function yen(n) { return '¥' + Number(n || 0).toLocaleString('ja-JP'); }
+
+  /* 画像のURLを、そのまま表示できる形に（GASの imgUrl_ と同じ）。Googleドライブの共有リンクは画像用のURLに変えます */
+  function imgUrl(v) {
+    var t = String(v || '').trim();
+    if (!t) return '';
+    var m = /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=|thumbnail\?id=)([\w-]{20,})/.exec(t) || /[?&]id=([\w-]{20,})/.exec(t);
+    if (m && /google\.com/.test(t)) return 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w800';
+    return /^https:\/\//.test(t) ? t : '';
+  }
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
@@ -236,7 +245,7 @@
       var r = remainOf(d, p), st = statusOf(d, p), mode = d.settings.remain_display;
       var show = st === 'open' && isFinite(r) && (mode === 'always' || (mode === 'few' && r <= 5));
       return {
-        id: p.id, name: p.name, sub: p.sub, price: p.price, rice: !!p.rice, status: st,
+        id: p.id, name: p.name, sub: p.sub, price: p.price, img: imgUrl(p.img_src), rice: !!p.rice, status: st,
         remain: show ? r : null,
         open_label: fmtDate(p.open_at, true), close_label: fmtDate(p.close_at, true)
       };
@@ -399,7 +408,7 @@
           admins: d.admins.map(function (a) { return { name: a.name, login: a.login, is_me: a === meA, initial: false }; }),
           products: d.products.slice().sort(function (a, b) { return a.order - b.order; }).map(function (p) {
             var r = remainOf(d, p);
-            return Object.assign({}, p, { sold: sold(d, p), remain: isFinite(r) ? r : null, status: statusOf(d, p) });
+            return Object.assign({}, p, { img: imgUrl(p.img_src), sold: sold(d, p), remain: isFinite(r) ? r : null, status: statusOf(d, p) });
           }),
           pool_used: d.products.reduce(function (s, p) { return s + sold(d, p) * Number(p.packs || 0); }, 0),
           orders: d.orders.map(function (o) {
@@ -446,7 +455,7 @@
           p = { id: 'p' + Date.now().toString(36), order: d.products.length + 1 };
           d.products.push(p);
         }
-        ['name', 'sub', 'pay_url', 'open_at', 'close_at'].forEach(function (k) { p[k] = String(x[k] || '').trim(); });
+        ['name', 'sub', 'pay_url', 'open_at', 'close_at', 'img_src'].forEach(function (k) { p[k] = String(x[k] || '').trim(); });
         p.price = Number(x.price || 0);
         p.cap = (x.cap === '' || x.cap == null) ? '' : Number(x.cap);
         p.packs = Number(x.packs || 0);
@@ -504,7 +513,7 @@
   }
 
   g.App = {
-    chrome: chrome, setStep: setStep,
+    chrome: chrome, setStep: setStep, imgUrl: imgUrl,
     MOCK: MOCK, qs: qs, api: api, esc: esc, yen: yen, $: $, $all: $all,
     jst: jst, fmtDate: fmtDate, pickUid: pickUid, link: link, ask: ask, toast: toast
   };

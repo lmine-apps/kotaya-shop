@@ -59,9 +59,51 @@
       .then(function (reg) { return messaging.getToken({ vapidKey: c.vapidKey, serviceWorkerRegistration: reg }); });
   }
 
+  /* ---------------- 使い方の説明（いつも出す・たためる） ---------------- */
+
+  var KIND_GUIDE = [
+    ['💳 カード決済が入った', '発送の準備をはじめる合図'],
+    ['🏦 銀行振込の注文が入った', 'まだ入金はありません'],
+    ['📩 振込完了の連絡が届いた', '通帳を見て「入金を確認した」を押す合図'],
+    ['⌛ 振込の期限が過ぎた', '在庫が1つ戻りました'],
+    ['🈵 売り切れになった', '残りが0になりました'],
+    ['⚠️ 確認が必要な注文', '商品が分からない決済・販売数を超えた決済など']
+  ];
+
+  function guideHtml() {
+    var here = isIOS() ? (standalone() ? 'iPhone（ホーム画面から開いています ✓）' : 'iPhone・iPad（Safari）') : (/Android/.test(navigator.userAgent) ? 'Android' : 'パソコン');
+    return '<details class="pu-guide" style="margin:0 0 14px;border:2px dotted var(--line);border-radius:12px;padding:10px 12px;background:#fff">' +
+      '<summary style="cursor:pointer;font-weight:700">📱 ホーム画面に追加・通知のしくみ（はじめに読んでください）</summary>' +
+      '<div style="font-size:14px;line-height:1.8;margin-top:8px">' +
+      '<p style="margin:0 0 6px"><b>ホーム画面に追加すると</b></p>' +
+      '<ul style="margin:0 0 10px;padding-left:1.3em">' +
+      '<li>スマホのアイコン「こた家 管理」から、アプリのようにすぐ開けます。</li>' +
+      '<li>一度ログインすれば、30日のあいだ入り直さなくて大丈夫です。</li>' +
+      '<li>注文や振込の連絡があったとき、スマホに通知が届くようにできます（iPhoneはホーム画面から開いたときだけ）。</li></ul>' +
+      '<p style="margin:0 0 6px"><b>追加のしかた</b>（いま開いている端末：' + esc(here) + '）</p>' +
+      '<ul style="margin:0 0 10px;padding-left:1.3em">' +
+      '<li><b>iPhone・iPad</b>：Safariでこのページを開く → 下の共有ボタン（四角から上向きの矢印）→「ホーム画面に追加」→「追加」。そのあと、ホーム画面の「こた家 管理」から開き直します。</li>' +
+      '<li><b>Android</b>：Chromeでこのページを開く → 右上の「︙」→「ホーム画面に追加」（または「アプリをインストール」）。</li>' +
+      '<li><b>パソコン</b>：追加しなくても、Chromeならこのまま通知を受け取れます。</li></ul>' +
+      '<p style="margin:0 0 6px"><b>届く通知（下で、端末ごとにオン・オフを選べます）</b></p>' +
+      '<ul style="margin:0 0 10px;padding-left:1.3em">' +
+      KIND_GUIDE.map(function (k) { return '<li><b>' + esc(k[0]) + '</b>　' + esc(k[1]) + '</li>'; }).join('') + '</ul>' +
+      '<p style="margin:0;color:var(--brown-sub)">通知を押すと、この管理アプリが開きます。コタさん・りおさん・とーるさん、それぞれの端末で登録できます。受け取りたい通知は人それぞれでかまいません（たとえば、発送担当の方は「カード決済」「入金確認」だけ、など）。</p>' +
+      '</div></details>';
+  }
+
   /* ---------------- 欄を描く ---------------- */
 
   function render(box, token) {
+    var gl = box.previousElementSibling && box.previousElementSibling.classList.contains('pu-guide-wrap') ? box.previousElementSibling : null;
+    if (!gl) {
+      gl = document.createElement('div'); gl.className = 'pu-guide-wrap';
+      box.parentNode.insertBefore(gl, box);
+    }
+    gl.innerHTML = guideHtml();
+    var first = true;
+    try { first = !localStorage.getItem('kotaya_push_guide_seen'); localStorage.setItem('kotaya_push_guide_seen', '1'); } catch (e) {}
+    if (first) gl.querySelector('details').open = true;
     function draw(html) { box.innerHTML = html; }
 
     if (A.MOCK) return drawPrefs(box, token, 'demo-device', true);

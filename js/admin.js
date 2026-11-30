@@ -287,13 +287,84 @@
       '<div class="grid2">' +
       inp(p, 'price', '価格（円・税込送料込み）', 'type="number" inputmode="numeric"', '画面に出す金額です。実際に決済される金額は、Stripeの商品で決まります。必ず同じにしてください。') +
       inp(p, 'cap', 'このメニューの販売数', 'type="number" inputmode="numeric"', shared ? '空にすると、パック総数だけで数えます。' : '空にすると、上限なしになります。') +
-      inp(p, 'open_at', '販売開始', 'type="datetime-local"') + inp(p, 'close_at', '販売終了', 'type="datetime-local"') +
       inp(p, 'packs', '玄米もちのパック数', 'type="number" inputmode="numeric"', '1注文で使うパックの数です。「パック総数を共有」のときに使います。') +
-      '</div>' +
+      '</div>' + periodHtml(p, isNew) +
       inp(p, 'pay_url', 'カード決済ページのURL（プロライン）', 'inputmode="url" placeholder="https://…/pd/…"', 'プロラインの商品ごとの決済ページです。') +
+      '<div class="field"><label class="field__label">商品の画像（任意）</label>' +
+      '<input class="input" data-k="img_src" inputmode="url" placeholder="https://drive.google.com/file/d/…/view?usp=sharing" value="' + esc(p.img_src || '') + '">' +
+      '<p class="help">Googleドライブの共有リンクをそのまま貼れます（共有を「リンクを知っている全員」にしてください）。入れると、お客様のメニューに画像が出ます。空なら画像なし。</p>' +
+      '<div data-imgprev style="margin-top:6px"></div></div>' +
       '<label class="sw"><input type="checkbox" data-k="rice"' + (p.rice ? ' checked' : '') + '>お米の種類（玄米・白米）を選んでもらう</label>' +
       '<label class="sw" style="margin-top:8px"><input type="checkbox" data-k="published"' + (p.published ? ' checked' : '') + '>お客様の画面に出す（公開）</label>' +
       '<div class="btns" style="margin-top:16px"><button class="btn btn--sm" data-save>この内容で保存する</button></div></details>';
+  }
+
+  /* 販売期間：4つの選び方 ＋ カレンダー（日時）。空の欄は「期限なし」としてGASに渡ります */
+  var PERIODS = [
+    ['always', 'いつでも（常時販売）', '期間を決めずに売ります。販売数に達するまで受け付けます。'],
+    ['from', '開始日時から（終了なし）', '決めた日時から受付を始め、終わりは決めません。'],
+    ['range', '期間を決める（開始〜終了）', '決めた期間だけ受け付けます。'],
+    ['until', '今すぐ開始・終了日時まで', 'いますぐ受け付け、決めた日時で締め切ります。']
+  ];
+  function periodMode(p) {
+    var a = !!p.open_at, b = !!p.close_at;
+    return a && b ? 'range' : a ? 'from' : b ? 'until' : 'always';
+  }
+  function periodHtml(p, isNew) {
+    var nm = 'pm-' + (p.id || 'new'), mode = isNew ? 'range' : periodMode(p);
+    return '<div class="field period" data-period>' +
+      '<span class="field__label">販売期間</span>' +
+      '<div class="choices" style="margin:0 0 8px">' + PERIODS.map(function (x) {
+        return '<label class="choice" style="flex-basis:46%"><input type="radio" name="' + nm + '" value="' + x[0] + '"' + (mode === x[0] ? ' checked' : '') + '><span style="font-size:13.5px">' + x[1] + '</span></label>';
+      }).join('') + '</div>' +
+      '<div class="grid2">' +
+      '<div class="field" data-pf="open"><label class="field__label">販売開始（日時）</label><input class="input" type="datetime-local" step="60" data-k="open_at" value="' + esc(p.open_at || '') + '"></div>' +
+      '<div class="field" data-pf="close"><label class="field__label">販売終了（日時）</label><input class="input" type="datetime-local" step="60" data-k="close_at" value="' + esc(p.close_at || '') + '"></div>' +
+      '</div><p class="help" data-psum></p></div>';
+  }
+  /* 選び方に合わせて欄を出し分け、ひとことの要約を出す */
+  function syncPeriod(box) {
+    var wrap = $('[data-period]', box); if (!wrap) return;
+    var checked = $('input[type=radio]:checked', wrap);
+    var mode = checked ? checked.value : 'always';
+    var o = $('[data-pf=open]', wrap), c = $('[data-pf=close]', wrap);
+    o.hidden = !(mode === 'from' || mode === 'range');
+    c.hidden = !(mode === 'until' || mode === 'range');
+    var ov = $('[data-k=open_at]', wrap).value, cv = $('[data-k=close_at]', wrap).value;
+    var desc = PERIODS.filter(function (x) { return x[0] === mode; })[0][2];
+    var when = mode === 'always' ? '' :
+      mode === 'from' ? (ov ? A.fmtDate(ov, true) + ' から受付（終わりなし）' : '開始日時を選んでください') :
+      mode === 'until' ? (cv ? 'いまから ' + A.fmtDate(cv, true) + ' まで受付' : '終了日時を選んでください') :
+      (ov && cv ? A.fmtDate(ov, true) + ' 〜 ' + A.fmtDate(cv, true) : '開始と終了の日時を選んでください');
+    $('[data-psum]', wrap).innerHTML = esc(desc) + (when ? '<br><b>→ ' + esc(when) + '</b>' : '');
+  }
+  /* 画像URLのプレビュー（表示できないときは、そう知らせる） */
+  function syncImg(box) {
+    var i = $('[data-k=img_src]', box), pv = $('[data-imgprev]', box);
+    if (!i || !pv) return;
+    var u = A.imgUrl(i.value);
+    if (!i.value.trim()) { pv.innerHTML = ''; return; }
+    if (!u) { pv.innerHTML = '<p class="err">https:// で始まるURLを入れてください。</p>'; return; }
+    pv.innerHTML = '<img alt="" style="width:120px;height:120px;object-fit:cover;border-radius:12px;border:2px solid var(--line);background:#fff">' +
+      '<p class="help" data-imgmsg>読み込んでいます…</p>';
+    var img = $('img', pv);
+    img.onload = function () { var m = $('[data-imgmsg]', pv); if (m) m.textContent = 'この画像がメニューに出ます。'; };
+    img.onerror = function () {
+      img.remove();
+      var m = $('[data-imgmsg]', pv);
+      if (m) { m.className = 'err'; m.textContent = '画像を表示できませんでした。ドライブの共有が「リンクを知っている全員」になっているか確かめてください。'; }
+    };
+    img.src = u;
+  }
+
+  function bindPeriods() {
+    $all('details.box').forEach(function (box) {
+      var ii = $('[data-k=img_src]', box);
+      if (ii) { ii.onchange = function () { syncImg(box); }; syncImg(box); }
+      var wrap = $('[data-period]', box); if (!wrap) return;
+      $all('input', wrap).forEach(function (i) { i.onchange = i.oninput = function () { syncPeriod(box); }; });
+      syncPeriod(box);
+    });
   }
 
   function drawProducts() {
@@ -303,9 +374,9 @@
       '<div id="newbox"></div><div class="btns"><button class="btn btn--ghost" id="add">＋ 新しい商品を足す</button></div>';
     $('#add').onclick = function () {
       $('#newbox').innerHTML = productBox({ published: false, packs: 0 }, true);
-      bindSave(); this.hidden = true;
+      bindSave(); bindPeriods(); this.hidden = true;
     };
-    bindSave();
+    bindSave(); bindPeriods();
   }
 
   function bindSave() {
@@ -314,6 +385,12 @@
         var box = b.closest('details'), p = { id: box.getAttribute('data-pid') };
         $all('[data-k]', box).forEach(function (i) { p[i.getAttribute('data-k')] = i.type === 'checkbox' ? i.checked : i.value; });
         if (!String(p.name).trim()) return A.toast('商品名を入れてください');
+        // 販売期間：選び方に合わない欄は空にして送る（空＝期限なし）
+        var pm = $('[data-period] input[type=radio]:checked', box), mode = pm ? pm.value : 'always';
+        if (mode === 'always') { p.open_at = ''; p.close_at = ''; }
+        if (mode === 'from') { p.close_at = ''; if (!p.open_at) return A.toast('販売開始の日時を選んでください'); }
+        if (mode === 'until') { p.open_at = ''; if (!p.close_at) return A.toast('販売終了の日時を選んでください'); }
+        if (mode === 'range' && (!p.open_at || !p.close_at)) return A.toast('販売開始と販売終了の日時を選んでください');
         if (p.open_at && p.close_at && p.open_at > p.close_at) return A.toast('販売終了が、販売開始より前になっています');
         act('admin_product_save', { product: p }, '保存しました');
       };
