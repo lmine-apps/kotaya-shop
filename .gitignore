@@ -1,0 +1,11 @@
+# 公開するのは index.html / kakunin.html / admin.html / css / js だけ。
+# GAS本体・合言葉・スプシの控え・お客様の情報は、このリポジトリに入れない。
+gas/
+_gastest/
+_backup/
+*.tsv
+*.csv
+*.xlsx
+.claude/
+Thumbs.db
+.DS_Store

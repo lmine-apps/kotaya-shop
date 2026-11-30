@@ -1,0 +1,246 @@
+/* ============================================================
+ *  こた家 ご注文アプリ｜管理アプリ（admin.html）
+ *  ご注文の確認・入金確認・発送済み・商品と在庫・設定
+ *  使えるのは、管理者として登録された方だけです（判定はGAS側）。
+ * ============================================================ */
+(function () {
+  'use strict';
+  var A = window.App, esc = A.esc, yen = A.yen, $ = A.$, $all = A.$all;
+  var view = $('#view');
+  var uid = A.pickUid();
+  var S = { tab: 'orders', filter: 'paid', q: '', d: null };
+
+  A.chrome(0);
+  $all('.tab').forEach(function (t) {
+    t.onclick = function () {
+      S.tab = t.getAttribute('data-tab');
+      $all('.tab').forEach(function (x) { x.classList.toggle('is-on', x === t); });
+      draw(); window.scrollTo(0, 0);
+    };
+  });
+
+  load();
+
+  function load() {
+    return A.api('admin_all', { uid: uid }).then(function (r) {
+      if (!r.ok) {
+        view.innerHTML = '<div class="box center"><b>このページは、管理者の方だけが開けます。</b><p class="help">こた家の公式LINEの「管理アプリ」ボタンから開いてください。</p>' +
+          (uid ? '<p class="help">はじめての方は、下の文字を管理の担当者に伝えて、登録してもらってください。<br><b style="word-break:break-all">' + esc(uid) + '</b></p>' : '') + '</div>';
+        return;
+      }
+      S.d = r; $('#me').textContent = r.me + ' で操作中';
+      draw();
+    }).catch(function () {
+      view.innerHTML = '<div class="box center"><b>読み込めませんでした</b><div class="btns"><button class="btn btn--sm" onclick="location.reload()">もう一度読み込む</button></div></div>';
+    });
+  }
+
+  function act(action, data, msg) {
+    return A.api(action, Object.assign({ uid: uid }, data)).then(function (r) {
+      if (!r.ok) { A.toast('うまくいきませんでした。画面を読み直します'); return load(); }
+      A.toast(msg);
+      return load();
+    });
+  }
+
+  function draw() {
+    if (!S.d) return;
+    ({ orders: drawOrders, products: drawProducts, settings: drawSettings })[S.tab]();
+  }
+
+  /* ---------------- ご注文 ---------------- */
+
+  var ST = {
+    hold: ['カード決済待ち', 'wait'], bank_wait: ['入金待ち', 'wait'], paid: ['発送待ち', 'paid'],
+    shipped: ['発送済み', 'ship'], cancelled: ['取り消し', 'off'], expired: ['期限切れ', 'off']
+  };
+
+  function count(st) { return S.d.orders.filter(function (o) { return o.status === st; }).length; }
+
+  function drawOrders() {
+    var os = S.d.orders;
+    var sales = os.filter(function (o) { return o.status === 'paid' || o.status === 'shipped'; })
+      .reduce(function (s, o) { return s + Number(o.price); }, 0);
+    var chips = [['paid', '発送待ち'], ['bank_wait', '入金待ち'], ['shipped', '発送済み'], ['all', 'すべて']];
+
+    /* 同じ方の「発送待ち」が2件以上あれば、まとめて送れるように印をつける */
+    var same = {};
+    os.forEach(function (o) { if (o.status === 'paid') { var k = o.uid + '|' + o.zip + '|' + o.address; same[k] = (same[k] || 0) + 1; } });
+
+    var q = S.q.trim();
+    var list = os.filter(function (o) {
+      if (S.filter !== 'all' && o.status !== S.filter) return false;
+      if (!q) return true;
+      return [o.id, o.name, o.kana, o.tel, o.address, o.bank_kana, o.product_name].join(' ').indexOf(q) > -1;
+    });
+
+    view.innerHTML =
+      '<div class="tiles">' +
+      tile(count('paid'), '発送待ち', count('paid') > 0) + tile(count('bank_wait'), '入金待ち', count('bank_wait') > 0) +
+      tile(count('shipped'), '発送済み') + tile(yen(sales), '売上（支払い済み）') + '</div>' +
+      '<p class="sec">残りの数</p><div class="box">' + S.d.products.map(stockRow).join('') +
+      (S.d.settings.stock_mode === 'shared'
+        ? '<p class="help">玄米もちパックの総数：<b class="num">' + S.d.settings.pool_total + '</b>　使った数：<b class="num">' + S.d.pool_used +
+          '</b>　残り：<b class="num">' + (S.d.settings.pool_total - S.d.pool_used) + '</b></p>' : '') + '</div>' +
+      '<p class="sec">ご注文の一覧</p>' +
+      '<div class="chips">' + chips.map(function (c) {
+        var n = c[0] === 'all' ? os.length : count(c[0]);
+        return '<button class="chip' + (S.filter === c[0] ? ' is-on' : '') + '" data-f="' + c[0] + '">' + c[1] + '<span class="num">' + n + '</span></button>';
+      }).join('') + '</div>' +
+      '<div class="field"><input class="input" id="q" placeholder="お名前・電話・注文番号でさがす" value="' + esc(S.q) + '"></div>' +
+      '<div id="list">' + (list.length ? list.map(function (o) { return orderCard(o, same); }).join('')
+        : '<div class="box center" style="color:var(--brown-sub)">あてはまるご注文はありません</div>') + '</div>';
+
+    $all('.chip').forEach(function (c) { c.onclick = function () { S.filter = c.getAttribute('data-f'); drawOrders(); }; });
+    var qi = $('#q');
+    qi.oninput = function () {
+      S.q = qi.value; var pos = qi.selectionStart;
+      drawOrders(); var n = $('#q'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {}
+    };
+    $all('[data-act]').forEach(function (b) { b.onclick = function () { doAct(b.getAttribute('data-act'), b.getAttribute('data-id')); }; });
+  }
+
+  function tile(v, label, hot) { return '<div class="tile' + (hot ? ' is-hot' : '') + '"><b>' + v + '</b><span>' + label + '</span></div>'; }
+
+  function stockRow(p) {
+    var cap = (p.cap === '' || p.cap == null) ? null : Number(p.cap);
+    var pct = cap ? Math.min(100, Math.round(p.sold / cap * 100)) : 0;
+    var tag = { before: '受付前', closed: '受付終了', soldout: '売り切れ', open: '販売中' }[p.status];
+    if (!p.published) tag = '非公開';
+    return '<div class="stock"><span class="stock__name">' + esc(p.name) +
+      ' <span class="badge badge--' + (p.status === 'open' && p.published ? 'paid' : 'off') + '">' + tag + '</span></span>' +
+      '<span class="stock__num">残り ' + (p.remain == null ? '—' : p.remain) + '<small>（売れた数 ' + p.sold + (cap != null ? ' / ' + cap : '') + '）</small></span>' +
+      '<span class="bar"><i style="width:' + pct + '%"></i></span></div>';
+  }
+
+  function orderCard(o, same) {
+    var L = ST[o.status] || ['', 'off'];
+    var k = o.uid + '|' + o.zip + '|' + o.address;
+    var h = '<div class="box"><div class="ord__top"><span class="badge badge--' + L[1] + '">' + L[0] + '</span>' +
+      (o.status === 'paid' && same[k] > 1 ? '<span class="badge badge--wait">同じお届け先に ' + same[k] + ' 件（まとめて発送できます）</span>' : '') +
+      '<span class="ord__id">' + esc(o.id) + '　' + A.fmtDate(o.ordered_at, true) + '</span></div>' +
+      '<p class="ord__name">' + esc(o.name) + ' 様 <small style="font-weight:500">（' + esc(o.kana) + '）</small></p>' +
+      '<p class="ord__item">' + esc(o.product_name) + (o.rice ? '（' + esc(o.rice) + '）' : '') + '　' + yen(o.price) + '</p>' +
+      '<p class="ord__meta">〒' + esc(o.zip) + '　' + esc(o.address) + '<br>' +
+      '電話 ' + esc(o.tel) + '　メール ' + esc(o.email) + '<br>' +
+      'お支払い：' + (o.pay === 'card' ? 'クレジットカード' : '銀行振込' + (o.bank_kana ? '（お振込名義：' + esc(o.bank_kana) + '）' : '（お振込名義の連絡はまだ）')) +
+      (o.status === 'shipped' ? '<br>発送日 ' + A.fmtDate(o.shipped_at) + (o.tracking ? '　お問い合わせ番号 ' + esc(o.tracking) : '') : '') + '</p>';
+    var b = '';
+    if (o.status === 'bank_wait') b += btn('bank_ok', o.id, '入金を確認した', '');
+    if (o.status === 'paid') b += btn('ship', o.id, '発送済みにする', '');
+    if (o.status === 'shipped') b += btn('unship', o.id, '発送済みを取り消す', ' btn--ghost');
+    if (o.status === 'expired' && o.pay === 'bank') b += btn('bank_ok', o.id, '期限のあとに入金があった', ' btn--ghost');
+    if (o.status === 'bank_wait' || o.status === 'paid' || o.status === 'hold') b += btn('cancel', o.id, 'ご注文を取り消す', ' btn--danger');
+    if (b) h += '<div class="ord__btns">' + b + '</div>';
+    if (o.warn) h += '<div class="notice" style="margin-top:10px;font-size:14px"><strong>ご確認ください：</strong>' + esc(o.warn) + '</div>';
+    if (o.log && o.log.length) h += '<p class="ord__log">' + o.log.map(function (l) {
+      return typeof l === 'string' ? esc(l) : A.fmtDate(l.at, true) + ' ' + esc(l.by) + '：' + esc(l.what);
+    }).join('　／　') + '</p>';
+    return h + '</div>';
+  }
+  function btn(a, id, label, cls) { return '<button class="btn btn--sm' + cls + '" data-act="' + a + '" data-id="' + esc(id) + '">' + label + '</button>'; }
+
+  function doAct(a, id) {
+    var o = S.d.orders.filter(function (x) { return x.id === id; })[0];
+    var who = '<b>' + esc(o.name) + ' 様</b>　' + esc(o.product_name) + '　' + yen(o.price);
+    if (a === 'bank_ok') {
+      A.ask({ title: '入金を確認しましたか？', body: who + '<br>「はい」を押すと、お客様のLINEにお礼のメッセージが届きます。', yes: 'はい、確認した' })
+        .then(function (y) { if (y) act('admin_bank_ok', { order_id: id }, '入金確認を記録しました'); });
+    } else if (a === 'ship') {
+      A.ask({
+        title: '発送済みにしますか？',
+        body: who + '<div class="field" style="margin:12px 0 0"><label class="field__label" for="trk">お問い合わせ番号（なくてもかまいません）</label><input class="input" id="trk" inputmode="numeric"></div>',
+        yes: '発送済みにする', read: function (w) { return { tracking: $('#trk', w).value }; }
+      }).then(function (v) { if (v) act('admin_ship', { order_id: id, tracking: v.tracking }, '発送済みにしました'); });
+    } else if (a === 'unship') {
+      A.ask({ title: '発送済みを取り消しますか？', body: who, yes: '取り消す' })
+        .then(function (y) { if (y) act('admin_unship', { order_id: id }, '発送待ちに戻しました'); });
+    } else if (a === 'cancel') {
+      A.ask({ title: 'このご注文を取り消しますか？', body: who + '<br>残りの数が1つ戻ります。お客様への連絡と返金は、別に行ってください。', yes: '取り消す' })
+        .then(function (y) { if (y) act('admin_cancel', { order_id: id }, 'ご注文を取り消しました'); });
+    }
+  }
+
+  /* ---------------- 商品と在庫 ---------------- */
+
+  function inp(p, k, label, attrs, help) {
+    return '<div class="field"><label class="field__label">' + label + '</label><input class="input" data-k="' + k + '" value="' + esc(p[k] == null ? '' : p[k]) + '" ' + (attrs || '') + '>' +
+      (help ? '<p class="help">' + help + '</p>' : '') + '</div>';
+  }
+
+  function productBox(p, isNew) {
+    var shared = S.d.settings.stock_mode === 'shared';
+    return '<details class="box" data-pid="' + esc(p.id || '') + '"' + (isNew ? ' open' : '') + '>' +
+      '<summary><span>' + (isNew ? '新しい商品' : esc(p.name)) + '</span>' +
+      (isNew ? '' : '<span class="num">' + yen(p.price) + '　残り ' + (p.remain == null ? '—' : p.remain) + '</span>') + '</summary>' +
+      inp(p, 'name', '商品名') + inp(p, 'sub', '内容（商品名の下に出る説明）') +
+      '<div class="grid2">' +
+      inp(p, 'price', '価格（円・税込送料込み）', 'type="number" inputmode="numeric"', '画面に出す金額です。実際に決済される金額は、Stripeの商品で決まります。必ず同じにしてください。') +
+      inp(p, 'cap', 'このメニューの販売数', 'type="number" inputmode="numeric"', shared ? '空にすると、パック総数だけで数えます。' : '空にすると、上限なしになります。') +
+      inp(p, 'open_at', '販売開始', 'type="datetime-local"') + inp(p, 'close_at', '販売終了', 'type="datetime-local"') +
+      inp(p, 'packs', '玄米もちのパック数', 'type="number" inputmode="numeric"', '1注文で使うパックの数です。「パック総数を共有」のときに使います。') +
+      '</div>' +
+      inp(p, 'pay_url', 'カード決済ページのURL（プロライン）', 'inputmode="url" placeholder="https://…/pd/…"', 'プロラインの商品ごとの決済ページです。') +
+      '<label class="sw"><input type="checkbox" data-k="rice"' + (p.rice ? ' checked' : '') + '>お米の種類（玄米・白米）を選んでもらう</label>' +
+      '<label class="sw" style="margin-top:8px"><input type="checkbox" data-k="published"' + (p.published ? ' checked' : '') + '>お客様の画面に出す（公開）</label>' +
+      '<div class="btns" style="margin-top:16px"><button class="btn btn--sm" data-save>この内容で保存する</button></div></details>';
+  }
+
+  function drawProducts() {
+    view.innerHTML = '<p class="sec">商品</p>' +
+      '<p class="help" style="margin:0 0 12px">商品名を押すと、中身を変えられます。販売が終わった商品も消さずに残しておくと、過去のご注文と結びついたままになります。</p>' +
+      S.d.products.map(function (p) { return productBox(p, false); }).join('') +
+      '<div id="newbox"></div><div class="btns"><button class="btn btn--ghost" id="add">＋ 新しい商品を足す</button></div>';
+    $('#add').onclick = function () {
+      $('#newbox').innerHTML = productBox({ published: false, packs: 0 }, true);
+      bindSave(); this.hidden = true;
+    };
+    bindSave();
+  }
+
+  function bindSave() {
+    $all('[data-save]').forEach(function (b) {
+      b.onclick = function () {
+        var box = b.closest('details'), p = { id: box.getAttribute('data-pid') };
+        $all('[data-k]', box).forEach(function (i) { p[i.getAttribute('data-k')] = i.type === 'checkbox' ? i.checked : i.value; });
+        if (!String(p.name).trim()) return A.toast('商品名を入れてください');
+        if (p.open_at && p.close_at && p.open_at > p.close_at) return A.toast('販売終了が、販売開始より前になっています');
+        act('admin_product_save', { product: p }, '保存しました');
+      };
+    });
+  }
+
+  /* ---------------- 設定 ---------------- */
+
+  function opt(name, val, cur, label) {
+    return '<label class="choice"><input type="radio" name="' + name + '" value="' + val + '"' + (cur === val ? ' checked' : '') + '><span>' + label + '</span></label>';
+  }
+
+  function drawSettings() {
+    var s = S.d.settings;
+    view.innerHTML =
+      '<p class="sec">在庫の数え方</p><div class="box">' +
+      '<div class="choices">' + opt('mode', 'menu', s.stock_mode, 'メニューごとに数える') + opt('mode', 'shared', s.stock_mode, 'パック総数を共有する') + '</div>' +
+      '<p class="help"><b>メニューごと</b>：それぞれの商品の「販売数」だけで売り切れを決めます。<br>' +
+      '<b>パック総数を共有</b>：玄米もちのパック総数から、商品ごとの「パック数」を引いていきます。総数が足りなくなった商品から売り切れになります。</p>' +
+      '<div class="field" style="margin-top:14px"><label class="field__label">玄米もちパックの総数（共有するときに使います）</label>' +
+      '<input class="input" id="pool" type="number" inputmode="numeric" value="' + esc(s.pool_total) + '"></div></div>' +
+      '<p class="sec">お客様の画面での「残り」の見せ方</p><div class="box"><div class="choices">' +
+      opt('rd', 'always', s.remain_display, 'いつも出す') + opt('rd', 'few', s.remain_display, '残り5以下だけ出す') + opt('rd', 'none', s.remain_display, '出さない') +
+      '</div><p class="help">「売り切れ」の表示は、どれを選んでも出ます。</p></div>' +
+      '<div class="btns"><button class="btn btn--sm" id="save">設定を保存する</button></div>' +
+      '<p class="sec">管理者</p><div class="box">' + S.d.admins.map(esc).join('　／　') +
+      '<p class="help">管理者の追加・変更は、スプレッドシートの「管理者」シートで行います。</p></div>' +
+      (A.MOCK ? '<p class="sec">デモ用</p><div class="box"><p class="help" style="margin:0 0 10px">見本のご注文と設定を、最初の状態に戻します。</p>' +
+        '<button class="btn btn--sm btn--danger" id="reset">見本のデータを最初に戻す</button></div>' : '');
+    $('#save').onclick = function () {
+      act('admin_settings_save', { settings: {
+        stock_mode: $('input[name=mode]:checked').value, pool_total: $('#pool').value,
+        remain_display: $('input[name=rd]:checked').value
+      } }, '設定を保存しました');
+    };
+    if (A.MOCK) $('#reset').onclick = function () {
+      A.ask({ title: '見本のデータを最初に戻しますか？', yes: '戻す' }).then(function (y) { if (y) act('mock_reset', {}, '最初の状態に戻しました'); });
+    };
+  }
+})();
