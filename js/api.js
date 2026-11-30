@@ -127,7 +127,7 @@
   var Mock = (function () {
     var KEY = 'kotaya_mock_v2';
     var HOLD_MIN = 15;   // カードの仮押さえ（分）
-    var BANK_DAYS = 5;   // 振込の期限（日）
+    var BANK_DAYS = 7;   // 振込の期限（日）
 
     function iso(d) {
       var j = new Date(d.getTime() + 9 * 3600e3);

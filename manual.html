@@ -160,7 +160,7 @@ code { font-family:Consolas,ui-monospace,monospace; background:var(--cream-deep)
       <p>「この内容で注文する」を押した時点で、商品が1つ<b>取り置き</b>になります（ほかの方は買えなくなります）。</p>
       <ul>
         <li><b>カード</b>：15分のあいだ取り置き。払わなければ自動で戻ります。</li>
-        <li><b>銀行振込</b>：5日後の23:59まで取り置き。入金がなければ自動で戻ります。</li>
+        <li><b>銀行振込</b>：注文から7日後の23:59まで取り置き（土日も含めて数えます）。入金がなければ自動で戻ります。</li>
       </ul>
     </div>
     <figure class="shot"><img src="assets/shots/c-confirm.jpg" alt="内容の確認"><figcaption>内容の確認</figcaption></figure>
@@ -244,7 +244,7 @@ code { font-family:Consolas,ui-monospace,monospace; background:var(--cream-deep)
         <li>入金があれば「<b>入金を確認した</b>」を押します。</li>
         <li>状態が「発送待ち」になり、お客様にお礼のLINE（2通目）が届きます。</li>
       </ol>
-      <p>期限（5日後の23:59）を過ぎても入金がない注文は、自動で「期限切れ」になり、在庫が1つ戻ります。期限のあとに入金があったときは「期限のあとに入金があった」を押せます（在庫が足りるか確かめてから）。</p>
+      <p>期限（注文から7日後の23:59。土日も含む）を過ぎても入金がない注文は、自動で「期限切れ」になり、在庫が1つ戻ります。期限のあとに入金があったときは「期限のあとに入金があった」を押せます（在庫が足りるか確かめてから）。</p>
     </div>
     <figure class="shot"><img src="assets/shots/a-card-bank.jpg" alt="入金待ちのご注文"><figcaption>入金待ちのご注文</figcaption></figure>
   </div>
@@ -349,7 +349,7 @@ code { font-family:Consolas,ui-monospace,monospace; background:var(--cream-deep)
     <table>
       <tr><th>状態</th><th>意味</th><th>在庫</th></tr>
       <tr><td>仮押さえ</td><td>カードで注文して、まだ決済していない（15分）</td><td>使っている</td></tr>
-      <tr><td>振込待ち</td><td>銀行振込を選んで、まだ入金確認していない（5日）</td><td>使っている</td></tr>
+      <tr><td>振込待ち</td><td>銀行振込を選んで、まだ入金確認していない（7日）</td><td>使っている</td></tr>
       <tr><td>支払い済み</td><td>お支払いが済んで、発送待ち</td><td>使っている</td></tr>
       <tr><td>発送済み</td><td>発送した</td><td>使っている</td></tr>
       <tr><td>期限切れ</td><td>取り置きの時間内に支払いがなかった</td><td>戻った</td></tr>
@@ -366,7 +366,7 @@ code { font-family:Consolas,ui-monospace,monospace; background:var(--cream-deep)
       <tr><th>キー</th><th>入れるもの</th></tr>
       <tr><td><code>bank_bank</code> ほか <code>bank_…</code></td><td>振込先（銀行名・支店名・口座種別・口座番号・口座名義）。お客様の振込画面に出ます</td></tr>
       <tr><td><code>beacon_paid</code></td><td>入金確認のときにお礼のLINE（2通目）を送る先。プロラインの41番シナリオのステップの「実行URL」<br><code>https://autosns.jp/api/call-beacon/ステップID/[[uid]]</code></td></tr>
-      <tr><td><code>hold_minutes</code> / <code>bank_days</code></td><td>カードの取り置き時間（分）／振込の期限（日）</td></tr>
+      <tr><td><code>hold_minutes</code> / <code>bank_days</code></td><td>カードの取り置き時間（分。いまは15）／振込の期限（日。いまは7＝注文日から7日後の23:59まで）</td></tr>
       <tr><td><code>test_uids</code></td><td>販売期間の前でも注文できる人のLINEのuid（テスト用）。<b>本番前に空に</b></td></tr>
       <tr><td><code>test_open</code></td><td>テストモード（管理アプリの設定タブで切り替えるので、ここはさわらない）</td></tr>
     </table>
