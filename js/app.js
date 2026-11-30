@@ -329,11 +329,16 @@
       '<div class="btns" style="margin-top:12px"><button type="button" class="btn btn--ghost" id="copy">口座情報をコピーする</button></div>' +
       '<p class="small"><b>' + A.fmtDate(o.expires_at) + '</b> までに、お振込みをお願いします。期限内にご入金がない場合、ご注文はキャンセルとなります。' +
       esc(CONFIG.TEXT.bank_fee_note) + '</p></section>' +
-      '<section class="card"><p class="card__title">お振込名義をお知らせください</p>' +
+      '<section class="card" id="bkcard"><p class="card__title">お振込みが済んだら、ご連絡ください</p>' +
+      (o.bank_reported
+        ? '<div class="notice" style="margin:0 0 16px">振込完了のご連絡を受け付けています（' + esc(fmtDay(o.bank_date)) + '・' + esc(o.bank_kana) + '）。<br>内容がちがうときは、直して送り直してください。</div>'
+        : '<p class="small" style="margin:0 0 14px">お振込みのあと、下の「振込完了を連絡する」を押してください。ご連絡がなくても、こちらで入金を確認できしだい確定します。</p>') +
       '<div class="field"><label class="field__label" for="bk">お振込名義（カタカナ）<span class="req">必須</span></label>' +
-      '<input class="input" id="bk" autocomplete="off" placeholder="例）コタ ハナコ">' +
-      '<p class="field__hint">ご入金の確認に使います。お振込みの前でも、先に送っていただけます。</p><p class="err" id="bk-err" hidden></p></div>' +
-      '<div class="btns"><button type="button" class="btn" id="bksend">送信する</button></div>' +
+      '<input class="input" id="bk" autocomplete="off" placeholder="例）コタ ハナコ" value="' + esc(o.bank_kana || '') + '">' +
+      '<p class="err" id="bk-err" hidden></p></div>' +
+      '<div class="field"><label class="field__label" for="bkday">お振込みの日<span class="req">必須</span></label>' +
+      '<input class="input" id="bkday" type="date" value="' + esc(o.bank_date || todayStr()) + '" max="' + todayStr() + '"></div>' +
+      '<div class="btns"><button type="button" class="btn" id="bksend">振込完了を連絡する</button></div>' +
       '<button type="button" class="textlink" id="release">このご注文を取りやめる</button></section>';
     $('#copy').onclick = function () {
       var t = [b.bank, b.branch, b.type + ' ' + b.number, b.holder, 'お振込金額 ' + yen(o.price)].join('\n');
@@ -343,23 +348,29 @@
     $('#bksend').onclick = function () {
       var v = $('#bk').value.trim(), e = $('#bk-err'), btn = this;
       if (!/^[ァ-ヶー　 （）()\-－・A-Za-z0-9]+$/.test(v)) { e.hidden = false; e.textContent = 'カタカナでご入力ください。'; return; }
-      e.hidden = true; btn.disabled = true;
-      A.api('bank_report', { uid: S.uid, order_id: o.id, kana: v }).then(function (r) {
+      var day = $('#bkday').value || todayStr();
+      e.hidden = true; btn.disabled = true; btn.textContent = '送信しています…';
+      A.api('bank_report', { uid: S.uid, order_id: o.id, kana: v, date: day }).then(function (r) {
         if (!r.ok) throw 0;
         showBankDone(r.order);
-      }).catch(function () { btn.disabled = false; e.hidden = false; e.textContent = '送信できませんでした。もう一度お試しください。'; });
+      }).catch(function () { btn.disabled = false; btn.textContent = '振込完了を連絡する'; e.hidden = false; e.textContent = '送信できませんでした。もう一度お試しください。'; });
     };
     $('#release').onclick = release;
   }
+
+  /* 今日（日本時間）を 'YYYY-MM-DD' で */
+  function todayStr() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); }
+  function fmtDay(s) { return s ? A.fmtDate(s + 'T00:00') : ''; }
 
   function showBankDone(o) {
     A.setStep(3);
     $('#title').textContent = 'ご連絡ありがとうございます';
     window.scrollTo(0, 0);
     view.innerHTML =
-      '<section class="card center"><p class="card__title">お振込名義を受け付けました</p>' +
-      '<p class="small center"><b>' + A.fmtDate(o.expires_at) + '</b> までに、お振込みをお願いします。<br>ご入金を確認しだい、LINEでお知らせします。</p>' +
-      '<div class="btns"><button type="button" class="btn btn--sm" data-orders>ご注文の内容・振込先を確認する</button></div></section>';
+      '<section class="card center"><p class="card__title">振込完了のご連絡を受け付けました</p>' +
+      '<p class="small center">' + esc(fmtDay(o.bank_date)) + '・' + esc(o.bank_kana) + ' 名義<br>' +
+      'ご入金を確認しだい、LINEでお知らせします。<br>確認には、少しお時間をいただくことがあります。</p>' +
+      '<div class="btns"><button type="button" class="btn btn--sm" data-orders>ご注文の内容を確認する</button></div></section>';
     bindOrdersLink();
   }
 
@@ -429,6 +440,8 @@
 
   function orderCard(o) {
     var L = LABEL[o.status] || ['', 'off'];
+    if (o.status === 'bank_wait' && o.bank_reported) L = ['ご入金を確認中', 'wait'];
+    if (o.status === 'paid' && o.pay === 'bank') L = ['ご入金を確認しました（発送の準備中）', 'paid'];
     var h = '<section class="card"><p style="margin:0 0 6px"><span class="badge badge--' + L[1] + '">' + L[0] + '</span></p>' +
       '<p class="card__title" style="margin-bottom:4px">' + esc(o.product_name) + (o.rice ? '（' + esc(o.rice) + '）' : '') + '</p>' +
       track(o) + '<dl class="rows">' +
@@ -449,9 +462,15 @@
     }
     if (o.status === 'bank_wait') {
       var b = o.bank || {};
-      h += '<div class="notice"><strong>' + A.fmtDate(o.expires_at) + ' まで</strong>に、お振込みをお願いします。<br>' +
-        esc(b.bank) + ' ' + esc(b.branch) + '<br>' + esc(b.type) + ' <span class="num">' + esc(b.number) + '</span><br>' + esc(b.holder) + '</div>';
-      if (!o.bank_reported) h += '<div class="btns"><button type="button" class="btn btn--sm" data-go="' + esc(o.id) + '">お振込名義を知らせる</button></div>';
+      if (o.bank_reported) {
+        h += '<div class="notice">振込完了のご連絡を受け付けました（' + esc(fmtDay(o.bank_date)) + '・' + esc(o.bank_kana) + '）。<br>' +
+          'ご入金を確認しだい、LINEでお知らせします。</div>' +
+          '<button type="button" class="textlink" data-go="' + esc(o.id) + '">振込先の確認・ご連絡の送り直し</button>';
+      } else {
+        h += '<div class="notice"><strong>' + A.fmtDate(o.expires_at) + ' まで</strong>に、お振込みをお願いします。<br>' +
+          esc(b.bank) + ' ' + esc(b.branch) + '<br>' + esc(b.type) + ' <span class="num">' + esc(b.number) + '</span><br>' + esc(b.holder) + '</div>' +
+          '<div class="btns"><button type="button" class="btn btn--sm" data-go="' + esc(o.id) + '">振込完了を連絡する</button></div>';
+      }
     }
     if (o.status === 'paid') h += '<p class="small">年内に順次発送します。発送しましたら、この画面の表示が「発送しました」に変わります。</p>';
     return h + '</section>';

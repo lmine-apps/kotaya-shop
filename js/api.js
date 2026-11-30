@@ -125,7 +125,7 @@
    *  本番のGASも、同じ action 名・同じ形の返事で作ります。
    * ============================================================ */
   var Mock = (function () {
-    var KEY = 'kotaya_mock_v2';
+    var KEY = 'kotaya_mock_v3';
     var HOLD_MIN = 15;   // カードの仮押さえ（分）
     var BANK_DAYS = 7;   // 振込の期限（日）
 
@@ -177,7 +177,7 @@
         };
         if (status === 'paid' || status === 'shipped') o.paid_at = ago(hoursAgo - 0.1);
         if (status === 'shipped') { o.shipped_at = ago(2); o.tracking = '1234-5678-9012'; }
-        if (pay === 'bank') o.bank_kana = 'ミホン';
+        if (pay === 'bank') { o.bank_kana = 'ミホン'; o.bank_date = ago(hoursAgo - 1).slice(0, 10); }
         return o;
       }
     }
@@ -249,7 +249,7 @@
         price: o.price, rice: o.rice, pay: o.pay, status: o.status,
         name: o.name, zip: o.zip, address: o.address,
         ordered_at: o.ordered_at, paid_at: o.paid_at, shipped_at: o.shipped_at, tracking: o.tracking,
-        bank_reported: !!o.bank_kana
+        bank_reported: !!o.bank_kana, bank_kana: o.bank_kana || '', bank_date: o.bank_date || ''
       };
       var t = jst(o.ordered_at).getTime();
       if (o.status === 'hold') { out.expires_at = iso(new Date(t + HOLD_MIN * 60e3)); out.pay_url = p.pay_url || ''; }
@@ -269,7 +269,7 @@
     var PUSH_KINDS = [
       ['card_paid', 'カード決済が入った', '発送の準備をはじめる合図です'],
       ['bank_order', '銀行振込の注文が入った', 'まだ入金はありません'],
-      ['bank_report', '振込名義の連絡が届いた', '通帳を見て「入金を確認した」を押す合図です'],
+      ['bank_report', '振込完了の連絡が届いた', '通帳を見て「入金を確認した」を押す合図です'],
       ['overdue', '振込の期限が過ぎた', '在庫が1つ戻ります'],
       ['soldout', '売り切れになった', ''],
       ['attention', '確認が必要な注文', '商品が分からない決済・販売数を超えた決済など']
@@ -332,7 +332,9 @@
       bank_report: function (d, q) {
         var o = find(d, q.order_id);
         if (!o || o.uid !== q.uid || o.status !== 'bank_wait') return { ok: false, error: 'not_found' };
-        o.bank_kana = String(q.kana || '').trim(); save(d);
+        o.bank_kana = String(q.kana || '').trim();
+        o.bank_date = /^\d{4}-\d{2}-\d{2}$/.test(q.date || '') ? q.date : iso(new Date()).slice(0, 10);
+        note(o, 'お客様', '振込完了の連絡'); save(d);
         return { ok: true, order: publicOrder(d, o) };
       },
 

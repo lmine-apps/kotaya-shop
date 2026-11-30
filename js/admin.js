@@ -222,6 +222,7 @@
 
   function orderCard(o, same) {
     var L = ST[o.status] || ['', 'off'];
+    if (o.status === 'bank_wait' && o.bank_kana) L = ['振込完了の連絡あり', 'paid'];
     var k = o.uid + '|' + o.zip + '|' + o.address;
     var h = '<div class="box"><div class="ord__top"><span class="badge badge--' + L[1] + '">' + L[0] + '</span>' +
       (o.status === 'paid' && same[k] > 1 ? '<span class="badge badge--wait">同じお届け先に ' + same[k] + ' 件（まとめて発送できます）</span>' : '') +
@@ -230,7 +231,9 @@
       '<p class="ord__item">' + esc(o.product_name) + (o.rice ? '（' + esc(o.rice) + '）' : '') + '　' + yen(o.price) + '</p>' +
       '<p class="ord__meta">〒' + esc(o.zip) + '　' + esc(o.address) + '<br>' +
       '電話 ' + esc(o.tel) + '　メール ' + esc(o.email) + '<br>' +
-      'お支払い：' + (o.pay === 'card' ? 'クレジットカード' : '銀行振込' + (o.bank_kana ? '（お振込名義：' + esc(o.bank_kana) + '）' : '（お振込名義の連絡はまだ）')) +
+      'お支払い：' + (o.pay === 'card' ? 'クレジットカード' : '銀行振込' + (o.bank_kana
+        ? '（振込完了の連絡あり：' + (o.bank_date ? A.fmtDate(o.bank_date + 'T00:00') + '・' : '') + esc(o.bank_kana) + ' 名義）'
+        : (o.status === 'bank_wait' ? '（振込完了の連絡はまだ。通帳で入金が確かめられれば、連絡がなくても「入金を確認した」を押せます）' : ''))) +
       (o.status === 'shipped' ? '<br>発送日 ' + A.fmtDate(o.shipped_at) + (o.tracking ? '　お問い合わせ番号 ' + esc(o.tracking) : '') : '') + '</p>';
     var b = '';
     if (o.status === 'bank_wait') b += btn('bank_ok', o.id, '入金を確認した', '');
