@@ -35,7 +35,7 @@
 
   function showLogin(msg) {
     S.d = null; $('#me').textContent = '';
-    $('.tabs').hidden = true; $('#testbar').hidden = true;
+    $('.tabs').hidden = true; $('#testbar').hidden = true; $('#links').hidden = true;
     view.innerHTML =
       '<div class="box" style="max-width:420px;margin:28px auto 0"><p class="sec" style="margin-top:0">ログイン</p>' +
       (msg ? '<p class="err">' + esc(msg) + '</p>' : '') +
@@ -129,6 +129,10 @@
       S.d = r; $('#me').textContent = r.me + ' で操作中';
       $('.tabs').hidden = false;
       $('#testbar').hidden = !r.settings.test_open;
+      var lk = $('#links');
+      lk.innerHTML = (r.sheet_url ? '<a href="' + esc(r.sheet_url) + '" target="_blank" rel="noopener">📊 スプレッドシートを開く</a>' : '') +
+        '<a href="manual.html" target="_blank" rel="noopener">📘 マニュアル</a>';
+      lk.hidden = false;
       draw();
     }).catch(function () {
       view.innerHTML = '<div class="box center"><b>読み込めませんでした</b><div class="btns"><button class="btn btn--sm" onclick="location.reload()">もう一度読み込む</button></div></div>';

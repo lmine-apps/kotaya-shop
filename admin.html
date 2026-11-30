@@ -25,6 +25,8 @@ body { font-size: 15px; line-height: 1.7; letter-spacing: .03em; }
 .abar__top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .abar__title { margin: 0; font-family: var(--f-head); font-size: 18px; font-weight: 700; letter-spacing: .06em; }
 .abar__me { color: var(--brown-sub); font-size: 13px; }
+.abar__links { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 4px 0 0; font-size: 13px; }
+.abar__links a { color: var(--brown); font-weight: 700; text-decoration: none; border-bottom: 2px dotted var(--orange); }
 .tabs { display: flex; gap: 6px; margin: 8px 0 0; }
 .tab { flex: 1 1 0; padding: 9px 4px; background: transparent; border: 3px solid transparent; border-bottom: 0; border-radius: 12px 12px 0 0; color: var(--brown-sub); font: inherit; font-weight: 700; cursor: pointer; }
 .tab.is-on { background: var(--cream); border-color: var(--brown); color: var(--brown); margin-bottom: -3px; padding-bottom: 12px; }
@@ -73,6 +75,7 @@ details.box[open] > summary { margin-bottom: 14px; padding-bottom: 10px; border-
 <header class="abar">
   <div class="abar__in">
     <div class="abar__top"><p class="abar__title">こた家　管理アプリ</p><span class="abar__me" id="me"></span></div>
+    <div class="abar__links" id="links" hidden></div>
     <nav class="tabs">
       <button class="tab is-on" data-tab="orders">ご注文</button>
       <button class="tab" data-tab="products">商品と在庫</button>

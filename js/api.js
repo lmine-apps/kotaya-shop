@@ -393,6 +393,7 @@
         var meA = adminOf(d, q.token);
         return {
           ok: true, me: who(d, q.token), me_login: meA.login, settings: d.settings,
+          sheet_url: 'https://docs.google.com/spreadsheets/',   // デモ用（本番はGASが本物のURLを返します）
           admins: d.admins.map(function (a) { return { name: a.name, login: a.login, is_me: a === meA, initial: false }; }),
           products: d.products.slice().sort(function (a, b) { return a.order - b.order; }).map(function (p) {
             var r = remainOf(d, p);
