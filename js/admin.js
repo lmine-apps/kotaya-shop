@@ -35,7 +35,7 @@
 
   function showLogin(msg) {
     S.d = null; $('#me').textContent = '';
-    $('.tabs').hidden = true;
+    $('.tabs').hidden = true; $('#testbar').hidden = true;
     view.innerHTML =
       '<div class="box" style="max-width:420px;margin:28px auto 0"><p class="sec" style="margin-top:0">ログイン</p>' +
       (msg ? '<p class="err">' + esc(msg) + '</p>' : '') +
@@ -128,6 +128,7 @@
       }
       S.d = r; $('#me').textContent = r.me + ' で操作中';
       $('.tabs').hidden = false;
+      $('#testbar').hidden = !r.settings.test_open;
       draw();
     }).catch(function () {
       view.innerHTML = '<div class="box center"><b>読み込めませんでした</b><div class="btns"><button class="btn btn--sm" onclick="location.reload()">もう一度読み込む</button></div></div>';
@@ -321,6 +322,12 @@
   function drawSettings() {
     var s = S.d.settings;
     view.innerHTML =
+      '<p class="sec">テストモード</p><div class="box"' + (s.test_open ? ' style="border-color:var(--red);background:#fdecea"' : '') + '>' +
+      '<label class="sw"><input type="checkbox" id="testmode"' + (s.test_open ? ' checked' : '') + '>' +
+      (s.test_open ? '<span style="color:var(--red)">オン：販売期間の外でも、誰でも注文できます</span>' : 'オフ（ふだんはこちら）') + '</label>' +
+      '<p class="help">オンにすると、販売開始の前でも注文して、決済やLINEの動きを確かめられます。オンのあいだは、お客様の画面にも赤い帯で「テスト中」と出ます。' +
+      '<b>LINEでご案内を送る前に、必ずオフにしてください。</b></p></div>' +
+      '<p class="sec">スマホ通知（この端末）</p><div class="box" id="pushbox"></div>' +
       '<p class="sec">在庫の数え方</p><div class="box">' +
       '<div class="choices">' + opt('mode', 'menu', s.stock_mode, 'メニューごとに数える') + opt('mode', 'shared', s.stock_mode, 'パック総数を共有する') + '</div>' +
       '<p class="help"><b>メニューごと</b>：それぞれの商品の「販売数」だけで売り切れを決めます。<br>' +
@@ -349,6 +356,17 @@
         remain_display: $('input[name=rd]:checked').value
       } }, '設定を保存しました');
     };
+    $('#testmode').onchange = function () {
+      var on = this.checked, box = this;
+      A.ask(on
+        ? { title: 'テストモードをオンにしますか？', body: '販売期間の外でも、誰でも注文できるようになります。お客様の画面に「テスト中」と出ます。', yes: 'オンにする' }
+        : { title: 'テストモードをオフにしますか？', body: '販売期間のとおりの受付に戻ります。', yes: 'オフにする' })
+        .then(function (y) {
+          if (!y) { box.checked = !on; return; }
+          act('admin_settings_save', { settings: { test_open: on } }, on ? 'テストモードをオンにしました' : 'テストモードをオフにしました');
+        });
+    };
+    if (window.Push) Push.render($('#pushbox'), S.token);
     $('#chgpw').onclick = function () { showChange(false); };
     $('#logout').onclick = logout;
     $all('[data-reset]').forEach(function (b) {

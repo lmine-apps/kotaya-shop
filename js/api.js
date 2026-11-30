@@ -226,8 +226,8 @@
 
     function statusOf(d, p) {
       var now = new Date(), a = jst(p.open_at), b = jst(p.close_at);
-      if (a && now < a) return 'before';
-      if (b && now > b) return 'closed';
+      if (!d.settings.test_open && a && now < a) return 'before';
+      if (!d.settings.test_open && b && now > b) return 'closed';
       if (remainOf(d, p) <= 0) return 'soldout';
       return 'open';
     }
@@ -266,6 +266,19 @@
     }
     function isAdmin(d, token) { return !!adminOf(d, token); }
     function who(d, token) { var a = adminOf(d, token); return a ? a.name : 'デモ'; }
+    var PUSH_KINDS = [
+      ['card_paid', 'カード決済が入った', '発送の準備をはじめる合図です'],
+      ['bank_order', '銀行振込の注文が入った', 'まだ入金はありません'],
+      ['bank_report', '振込名義の連絡が届いた', '通帳を見て「入金を確認した」を押す合図です'],
+      ['overdue', '振込の期限が過ぎた', '在庫が1つ戻ります'],
+      ['soldout', '売り切れになった', ''],
+      ['attention', '確認が必要な注文', '商品が分からない決済・販売数を超えた決済など']
+    ];
+    function pushView(d) {
+      var p = d.push || {};
+      return { ok: true, ready: false, registered: true, device: 'この端末（デモ）',
+        kinds: PUSH_KINDS.map(function (k) { return { key: k[0], label: k[1], hint: k[2], on: p[k[0]] !== false }; }) };
+    }
     function find(d, id) { return d.orders.filter(function (o) { return o.id === id; })[0]; }
     function note(o, by, what) { o.log = o.log || []; o.log.push({ at: iso(new Date()), by: by, what: what }); }
 
@@ -276,6 +289,7 @@
         var last = mine.filter(function (o) { return o.status !== 'expired'; }).slice(-1)[0] || mine.slice(-1)[0];
         return {
           ok: true,
+          test_mode: !!d.settings.test_open,
           products: d.products.filter(function (p) { return p.published; })
             .sort(function (a, b) { return a.order - b.order; })
             .map(function (p) { return publicProduct(d, p); }),
@@ -364,6 +378,16 @@
       admin_logout: function () { return { ok: true }; },
       admin_reset_password: function () { return { ok: true }; },
 
+      /* スマホ通知（デモでは登録したことにするだけで、実際には届きません） */
+      admin_push_get: function (d) { return pushView(d); },
+      admin_push_save: function (d, q) {
+        d.push = d.push || {};
+        Object.keys(q.prefs || {}).forEach(function (k) { d.push[k] = !!q.prefs[k]; });
+        save(d); return pushView(d);
+      },
+      admin_push_remove: function () { return { ok: true }; },
+      admin_push_test: function () { return { ok: true, sent: 0 }; },
+
       admin_all: function (d, q) {
         if (!isAdmin(d, q.token)) return { ok: false, error: 'login' };
         var meA = adminOf(d, q.token);
@@ -434,6 +458,7 @@
         if (s.stock_mode === 'menu' || s.stock_mode === 'shared') d.settings.stock_mode = s.stock_mode;
         if (s.pool_total != null && s.pool_total !== '') d.settings.pool_total = Number(s.pool_total);
         if (['always', 'few', 'none'].indexOf(s.remain_display) > -1) d.settings.remain_display = s.remain_display;
+        if (s.test_open === true || s.test_open === false) d.settings.test_open = s.test_open;
         save(d);
         return { ok: true };
       },

@@ -28,6 +28,7 @@
     return A.api('state', { uid: S.uid }).then(function (r) {
       if (!r.ok) throw new Error(r.error);
       S.data = r;
+      $('#testbar').hidden = !r.test_mode;
       if (first) {
         if (r.last) S.form = Object.assign({}, r.last);
         var wantNew = A.qs.get('new') === '1' || !!A.qs.get('p');

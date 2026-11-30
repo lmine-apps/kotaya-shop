@@ -48,6 +48,19 @@ const CONFIG = {
     bank_fee_note: '振込手数料は、お客様のご負担です。'
   },
 
+  /* 管理者のスマホ通知（Firebase のウェブアプリ設定）
+   *   Firebaseの「プロジェクトの設定 → マイアプリ」に出る値を貼ります。
+   *   ここに書くのは公開してよい値だけです（サービスアカウントの鍵はGAS側）。
+   *   projectId が空のあいだは、管理アプリの通知の欄が「準備中」になります。 */
+  PUSH: {
+    apiKey: 'AIzaSyCgyP7h6Td0yVb6dE9J7_jgY0WhXP3wgSw',
+    authDomain: 'kotaya-shop.firebaseapp.com',
+    projectId: 'kotaya-shop',
+    messagingSenderId: '388612827296',
+    appId: '1:388612827296:web:54837ed48b2337ca2301c5',
+    vapidKey: 'BKQy4mYt3Vmsus2XXBGrfpShFx6T6qry5ntOBgvVSQs2U-pzpmebEifzhKF8zUhOi3aReJplW8RlcxV9Ogjxc9M'      // Cloud Messaging → ウェブプッシュ証明書 の「鍵ペア」
+  },
+
   /* 受付状況の自動再取得（ミリ秒） */
   POLL_INTERVAL: 20000,
 

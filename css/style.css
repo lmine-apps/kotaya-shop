@@ -175,6 +175,7 @@ textarea.input { min-height: 88px; resize: vertical; }
 .foot a { margin: 0 8px; color: var(--brown-sub); }
 .demo { padding: 6px 12px; background: var(--brown); color: #fff; font-size: 12px; letter-spacing: .08em; line-height: 1.6; text-align: center; }
 .demo a { color: var(--yellow-hi); margin-left: 10px; }
+.testbar { position: sticky; top: 0; z-index: 30; padding: 7px 12px; background: var(--red); color: #fff; font-size: 13px; font-weight: 700; letter-spacing: .06em; line-height: 1.6; text-align: center; }
 .demo-box { margin: 20px 0 0; padding: 14px; border: 3px dashed var(--mute); border-radius: 14px; background: #fff; font-size: 13.5px; line-height: 1.8; }
 
 .modal { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(58, 34, 8, .55); }
