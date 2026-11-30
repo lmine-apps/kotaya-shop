@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>運用マニュアル｜こた家 ご注文アプリ</title>
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Zen+Maru+Gothic:wght@500;700;900&family=Kiwi+Maru:wght@500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --cream:#fff6dc; --cream-deep:#ffeab0; --paper:#fffdf3; --brown:#4a2f12; --brown-sub:#7a5328; --mute:#a8885a;
+  --line:#f0cf7a; --yellow:#f6c744; --shadow:#f0b44a; --orange:#f08a1c; --accent:#d9541e; --red:#b23b2e; --green:#1f7a5c;
+  --f-body:'Noto Sans JP','Hiragino Kaku Gothic ProN','Yu Gothic','Meiryo',sans-serif;
+  --f-head:'Zen Maru Gothic','Hiragino Maru Gothic ProN','Yu Gothic',sans-serif;
+  --f-num:'Kiwi Maru','Zen Maru Gothic',sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --cream:#2a1d0e; --cream-deep:#3a2812; --paper:#33240f; --brown:#f6e7c8; --brown-sub:#d9c29b; --mute:#b09870; --line:#6b5230; --shadow:#000; }
+}
+:root[data-theme="dark"] { --cream:#2a1d0e; --cream-deep:#3a2812; --paper:#33240f; --brown:#f6e7c8; --brown-sub:#d9c29b; --mute:#b09870; --line:#6b5230; --shadow:#000; }
+* { box-sizing:border-box; }
+html,body { margin:0; }
+body { background:var(--cream); color:var(--brown); font-family:var(--f-body); font-size:15.5px; font-weight:500; line-height:1.9; letter-spacing:.03em; -webkit-text-size-adjust:100%; }
+a { color:var(--accent); }
+img { max-width:100%; }
+
+.cover { background:var(--cream-deep); border-bottom:3px solid #4a2f12; padding:42px 18px 52px; text-align:center; }
+.cover img { width:120px; height:auto; display:block; margin:0 auto 6px; }
+.cover__kicker { color:var(--accent); font-size:13px; letter-spacing:.24em; margin:0; }
+.cover h1 { font-family:var(--f-head); font-size:28px; margin:6px 0 8px; letter-spacing:.08em; line-height:1.5; }
+.cover p { margin:0 auto; max-width:34em; color:var(--brown-sub); font-size:14.5px; }
+.cover__meta { margin-top:14px !important; font-size:12px !important; color:var(--mute) !important; }
+
+.wrap { max-width:880px; margin:0 auto; padding:0 16px 80px; }
+.toc { margin:-30px auto 0; background:var(--paper); border:3px solid #4a2f12; border-radius:16px; box-shadow:5px 5px 0 var(--shadow); padding:18px 20px; position:relative; }
+.toc p { margin:0 0 6px; font-family:var(--f-head); font-weight:700; }
+.toc ol { margin:0; padding-left:1.4em; columns:2 260px; }
+.toc a { color:var(--brown); text-decoration:none; border-bottom:2px dotted var(--orange); }
+
+h2 { font-family:var(--f-head); font-size:23px; margin:56px 0 6px; padding:0 0 6px; border-bottom:4px dotted var(--orange); letter-spacing:.06em; }
+h2 .num { font-family:var(--f-num); color:var(--accent); margin-right:8px; }
+h3 { font-family:var(--f-head); font-size:18px; margin:34px 0 8px; }
+.lead { color:var(--brown-sub); margin:8px 0 0; }
+
+.card { background:var(--paper); border:2px solid var(--line); border-radius:14px; padding:16px 18px; margin:16px 0; }
+.note { border-left:6px solid var(--orange); background:var(--paper); border-radius:10px; padding:12px 14px; margin:14px 0; font-size:14.5px; }
+.note.warn { border-left-color:var(--red); }
+.note.ok { border-left-color:var(--green); }
+.note b:first-child { display:block; margin-bottom:2px; }
+
+.step { display:grid; grid-template-columns:minmax(0,1fr) 270px; gap:18px 24px; align-items:start; margin:22px 0; padding:18px; background:var(--paper); border:2px solid var(--line); border-radius:16px; }
+.step.noimg { grid-template-columns:1fr; }
+.step__n { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:999px; background:var(--yellow); border:3px solid #4a2f12; color:#4a2f12; font-family:var(--f-num); font-weight:700; margin-right:8px; vertical-align:-6px; }
+.step h4 { font-family:var(--f-head); font-size:17px; margin:0 0 6px; }
+.step p, .step ul { margin:6px 0; }
+.step ul { padding-left:1.3em; }
+.shot { margin:0; }
+.shot img { display:block; width:100%; border:3px solid #4a2f12; border-radius:18px; background:#fff; }
+.shot.tall img { max-height:620px; object-fit:cover; object-position:top; }
+.shot figcaption { font-size:12.5px; color:var(--mute); text-align:center; margin-top:4px; }
+
+table { width:100%; border-collapse:collapse; font-size:14.5px; margin:10px 0; background:var(--paper); }
+th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+th { background:var(--cream-deep); font-weight:700; white-space:nowrap; }
+code { font-family:Consolas,ui-monospace,monospace; background:var(--cream-deep); padding:1px 5px; border-radius:5px; font-size:.92em; word-break:break-all; }
+.flow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 0; }
+.flow span { background:var(--paper); border:2px solid #4a2f12; border-radius:999px; padding:4px 12px; font-weight:700; font-size:14px; }
+.flow i { font-style:normal; color:var(--accent); font-weight:900; }
+.check li { list-style:none; margin:4px 0; }
+.check li::before { content:'□ '; color:var(--accent); font-weight:900; }
+.foot { margin-top:60px; text-align:center; color:var(--mute); font-size:12.5px; }
+
+@media (max-width:720px) {
+  .step { grid-template-columns:1fr; }
+  .shot { max-width:300px; margin:0 auto; }
+  h2 { font-size:21px; }
+}
+</style>
+</head>
+<body>
+
+<header class="cover">
+  <img src="https://d7ix2l6j.autosns.app/s/こた家ロゴ_背景透過.png" alt="" onerror="this.remove()">
+  <p class="cover__kicker">自然栽培農家　こた家</p>
+  <h1>ご注文アプリ 運用マニュアル</h1>
+  <p>コタさん・りおさん向け。お客様がどう注文するか、管理アプリで何をするか、スプレッドシートに何が入るかをまとめました。</p>
+  <p class="cover__meta">2026年11月30日版（画面はデモの見本です。お名前・住所はすべて架空です）</p>
+</header>
+
+<main class="wrap">
+  <nav class="toc" aria-label="目次">
+    <p>目次</p>
+    <ol>
+      <li><a href="#overview">全体のしくみ</a></li>
+      <li><a href="#customer">お客様の流れ</a></li>
+      <li><a href="#login">管理アプリに入る</a></li>
+      <li><a href="#orders">毎日の対応（ご注文タブ）</a></li>
+      <li><a href="#products">商品と在庫</a></li>
+      <li><a href="#settings">設定（テストモード・通知）</a></li>
+      <li><a href="#sheet">スプレッドシート</a></li>
+      <li><a href="#cases">こんなときは</a></li>
+      <li><a href="#launch">販売を始める前のチェック</a></li>
+    </ol>
+  </nav>
+
+  <!-- ================================================== -->
+  <h2 id="overview"><span class="num">1</span>全体のしくみ</h2>
+  <p class="lead">お客様はLINEから注文し、記録はスプレッドシートに入ります。運営は管理アプリで確認・対応します。</p>
+
+  <div class="flow"><span>公式LINE</span><i>→</i><span>ご注文アプリ</span><i>→</i><span>カード決済 / 銀行振込</span><i>→</i><span>スプレッドシート</span><i>→</i><span>管理アプリ・スマホ通知</span></div>
+
+  <div class="card">
+    <table>
+      <tr><th>使うもの</th><th>だれが</th><th>ひらき方</th></tr>
+      <tr><td>ご注文アプリ</td><td>お客様</td><td>公式LINEのボタンから（URLは1つだけ。注文・注文の確認・追加注文すべて同じ）</td></tr>
+      <tr><td>管理アプリ</td><td>コタさん・りおさん・とーるさん</td><td><a href="admin.html">https://apps.l-mine.com/kotaya-shop/admin.html</a>（ブラウザで直接）</td></tr>
+      <tr><td>スプレッドシート</td><td>管理者</td><td>管理アプリの上にある「📊 スプレッドシートを開く」から</td></tr>
+      <tr><td>URLの一覧</td><td>管理者</td><td>スプレッドシートの「URLリスト」シート</td></tr>
+    </table>
+  </div>
+
+  <div class="note"><b>大事な約束</b>1回のご注文は「1メニュー1個」です（プロラインとStripeのしくみ上、個数を選べないため）。2つ以上ほしい方は、ご注文のあとに「追加で注文する」から同じ流れをもう一度通ります。同じ方の注文はスプレッドシートに1件ずつ並びます。</div>
+
+  <!-- ================================================== -->
+  <h2 id="customer"><span class="num">2</span>お客様の流れ</h2>
+  <p class="lead">お客様に説明するときや、お問い合わせに答えるときの参考にしてください。</p>
+
+  <div class="step">
+    <div>
+      <h4><span class="step__n">1</span>LINEのボタンからメニューを選ぶ</h4>
+      <p>一斉送信のご案内やLPのボタンから開くと、メニューが並びます。</p>
+      <ul>
+        <li><b>残り</b>：残りの数が出ます（設定で「残り5以下だけ出す」「出さない」にもできます）。</li>
+        <li><b>売り切れ</b>：残りが0になると選べなくなります。</li>
+        <li><b>受付前・受付終了</b>：販売期間の外は選べません。</li>
+      </ul>
+      <p>すでに注文したことがある方は、まず「ご注文の確認」が開きます（手順6）。</p>
+    </div>
+    <figure class="shot"><img src="assets/shots/c-menu.jpg" alt="メニューを選ぶ画面"><figcaption>メニューを選ぶ画面</figcaption></figure>
+  </div>
+
+  <div class="step">
+    <div>
+      <h4><span class="step__n">2</span>お届け先と支払い方法を入れる</h4>
+      <p>お名前・ふりがな・メール・電話・郵便番号・住所・支払い方法（カード／銀行振込）を入れて、注意書きに同意します。</p>
+      <ul>
+        <li>こた家セットだけ、お米の種類（玄米／白米）を選びます。</li>
+        <li>2回目からは、前回のお届け先が入った状態で始まります。</li>
+      </ul>
+    </div>
+    <figure class="shot tall"><img src="assets/shots/c-form.jpg" alt="お届け先の入力"><figcaption>お届け先の入力</figcaption></figure>
+  </div>
+
+  <div class="step">
+    <div>
+      <h4><span class="step__n">3</span>内容を確認して注文する</h4>
+      <p>「この内容で注文する」を押した時点で、商品が1つ<b>取り置き</b>になります（ほかの方は買えなくなります）。</p>
+      <ul>
+        <li><b>カード</b>：15分のあいだ取り置き。払わなければ自動で戻ります。</li>
+        <li><b>銀行振込</b>：5日後の23:59まで取り置き。入金がなければ自動で戻ります。</li>
+      </ul>
+    </div>
+    <figure class="shot"><img src="assets/shots/c-confirm.jpg" alt="内容の確認"><figcaption>内容の確認</figcaption></figure>
+  </div>
+
+  <div class="step">
+    <div>
+      <h4><span class="step__n">4</span>お支払い（カード）</h4>
+      <p>「カードでお支払いする」から、プロラインの決済ページ（Stripe）に進みます。残り時間が出ています。</p>
+      <p>決済が済むと、スプレッドシートの状態が自動で「支払い済み」になります。</p>
+    </div>
+    <figure class="shot"><img src="assets/shots/c-card.jpg" alt="カードでのお支払い"><figcaption>カードでのお支払い</figcaption></figure>
+  </div>
+
+  <div class="step">
+    <div>
+      <h4><span class="step__n">5</span>お支払い（銀行振込）</h4>
+      <p>振込先と期限が出ます。お客様には「お振込名義（カタカナ）」を送っていただきます。名義が届くと、管理者のスマホに通知が来ます（通知をオンにしている場合）。</p>
+      <p>入金の確認は運営の仕事です（<a href="#bank">4-2</a>）。</p>
+    </div>
+    <figure class="shot tall"><img src="assets/shots/c-bank.jpg" alt="銀行振込"><figcaption>銀行振込</figcaption></figure>
+  </div>
+
+  <div class="step">
+    <div>
+      <h4><span class="step__n">6</span>LINEが届き、ご注文の確認を見る</h4>
+      <p>お支払いが済むと、LINEが届きます。</p>
+      <ul>
+        <li><b>1通目</b>：決済のお知らせ（商品名・金額）。カードの方だけ。</li>
+        <li><b>2通目</b>：お礼と「ご注文の確認」ボタン。カードの方は決済のすぐあと、振込の方は運営が入金を確認したとき。</li>
+      </ul>
+      <p>ボタンを押すと、注文内容と<b>発送の状況</b>（ご注文 → お支払い → 発送）が見られます。運営が「発送済み」にすると「発送しました」に変わります。下の「追加で注文する」から、もう1つ注文できます。</p>
+    </div>
+    <figure class="shot tall"><img src="assets/shots/c-orders.jpg" alt="ご注文の確認"><figcaption>ご注文の確認</figcaption></figure>
+  </div>
+
+  <!-- ================================================== -->
+  <h2 id="login"><span class="num">3</span>管理アプリに入る</h2>
+
+  <div class="step">
+    <div>
+      <h4><span class="step__n">1</span>はじめてのログイン</h4>
+      <p><a href="admin.html">管理アプリ</a>を開き、ログインIDと<b>初期パスワード</b>を入れます。初期パスワードは、とーるさんから聞いてください。</p>
+      <table>
+        <tr><th>お名前</th><th>ログインID</th></tr>
+        <tr><td>コタさん</td><td><code>kota</code></td></tr>
+        <tr><td>りおさん</td><td><code>rio</code></td></tr>
+        <tr><td>とーるさん</td><td><code>toru</code></td></tr>
+      </table>
+      <p>入るとすぐ「パスワードを決めてください」と出ます。<b>8文字以上</b>の自分だけのパスワードを決めてください。決めるまで先に進めません。</p>
+      <p>一度入った端末は、30日のあいだログインしたままです。</p>
+    </div>
+    <figure class="shot"><img src="assets/shots/a-login.jpg" alt="ログイン画面"><figcaption>ログイン画面</figcaption></figure>
+  </div>
+
+  <div class="note"><b>iPhone・iPadの方へ</b>Safariで管理アプリを開き、共有ボタン（四角から矢印）→「ホーム画面に追加」を押すと、アプリのように使えます。<b>スマホ通知を受け取るには、このホーム画面のアイコンから開く必要があります。</b></div>
+  <div class="note warn"><b>5回まちがえると</b>そのログインIDは15分お休みになります。少し待ってから入り直してください。パスワードを忘れたときは、<a href="#forgot">こちら</a>。</div>
+
+  <!-- ================================================== -->
+  <h2 id="orders"><span class="num">4</span>毎日の対応（ご注文タブ）</h2>
+
+  <div class="step">
+    <div>
+      <h4>ご注文タブの見方</h4>
+      <ul>
+        <li><b>上の4つの数字</b>：発送待ち・入金待ち・発送済み・売上（支払い済みの合計）。黄色は「対応が必要」の目印です。</li>
+        <li><b>残りの数</b>：商品ごとの残りと、売れた数／販売数。</li>
+        <li><b>一覧</b>：「発送待ち」「入金待ち」「発送済み」「すべて」で切り替え。お名前・電話・注文番号で検索もできます。</li>
+        <li><b>同じお届け先に◯件</b>：同じ方の発送待ちが複数あると出ます。まとめて送れます。</li>
+      </ul>
+      <p>上の「📊 スプレッドシートを開く」「📘 マニュアル」から、それぞれ開けます。</p>
+    </div>
+    <figure class="shot"><img src="assets/shots/a-orders.jpg" alt="ご注文タブ"><figcaption>ご注文タブ</figcaption></figure>
+  </div>
+
+  <h3 id="bank">4-2　銀行振込の入金を確認する</h3>
+  <div class="step">
+    <div>
+      <ol>
+        <li>「振込名義の連絡が届いた」通知が来たら（または「入金待ち」を見て）、通帳・ネットバンクで入金を確かめます。振込名義はカードの中に出ています。</li>
+        <li>入金があれば「<b>入金を確認した</b>」を押します。</li>
+        <li>状態が「発送待ち」になり、お客様にお礼のLINE（2通目）が届きます。</li>
+      </ol>
+      <p>期限（5日後の23:59）を過ぎても入金がない注文は、自動で「期限切れ」になり、在庫が1つ戻ります。期限のあとに入金があったときは「期限のあとに入金があった」を押せます（在庫が足りるか確かめてから）。</p>
+    </div>
+    <figure class="shot"><img src="assets/shots/a-card-bank.jpg" alt="入金待ちのご注文"><figcaption>入金待ちのご注文</figcaption></figure>
+  </div>
+
+  <h3>4-3　発送したら「発送済み」にする</h3>
+  <div class="step">
+    <div>
+      <ol>
+        <li>「発送待ち」の一覧から、発送したご注文の「<b>発送済みにする</b>」を押します。</li>
+        <li>お問い合わせ番号（追跡番号）があれば入れます。なくても大丈夫です。</li>
+        <li>お客様の「ご注文の確認」が「発送しました」に変わり、番号も見られるようになります。</li>
+      </ol>
+      <p>まちがえたときは、「発送済み」の一覧から「発送済みを取り消す」で戻せます。</p>
+      <p class="note">LINEでの発送のお知らせは送りません（ステップ数の都合）。お客様は「ご注文の確認」で状況を見られます。</p>
+    </div>
+    <div>
+      <figure class="shot"><img src="assets/shots/a-card-paid.jpg" alt="発送待ちのご注文"><figcaption>発送待ちのご注文</figcaption></figure>
+      <figure class="shot" style="margin-top:12px"><img src="assets/shots/a-ship-modal.jpg" alt="発送済みにする"><figcaption>発送済みにする</figcaption></figure>
+    </div>
+  </div>
+
+  <h3>4-4　ご注文を取り消す</h3>
+  <div class="card">
+    <p>「ご注文を取り消す」を押すと、状態が「取り消し」になり、在庫が1つ戻ります。</p>
+    <p><b>お客様への連絡と返金は、別に行ってください。</b>カードの返金はStripeから、振込の返金は口座から行います。アプリは返金をしません。</p>
+  </div>
+
+  <!-- ================================================== -->
+  <h2 id="products"><span class="num">5</span>商品と在庫</h2>
+  <div class="step">
+    <div>
+      <p>「商品と在庫」タブで、商品名を押すと中身を変えられます。</p>
+      <table>
+        <tr><th>項目</th><th>説明</th></tr>
+        <tr><td>価格</td><td>画面に出す金額。<b>実際に決済される金額はStripeの商品で決まります。必ず同じにしてください。</b></td></tr>
+        <tr><td>販売数</td><td>この期間に売る数。空にすると上限なし。</td></tr>
+        <tr><td>販売開始・終了</td><td>この期間の外は「受付前」「受付終了」になります。</td></tr>
+        <tr><td>パック数</td><td>玄米もちのパック数（在庫を「パック総数で共有」するときに使う）。</td></tr>
+        <tr><td>決済ページURL</td><td>プロラインの決済ボタンのURL（<code>/pd/…</code>）。</td></tr>
+        <tr><td>お米の種類</td><td>オンにすると、注文時に玄米／白米を選んでもらいます。</td></tr>
+        <tr><td>公開</td><td>オフにすると、お客様の画面に出ません。</td></tr>
+      </table>
+      <p>売り終わった商品も消さずに残してください（過去の注文と結びついたままになります）。新しい商品の足し方は<a href="#newproduct">こちら</a>。</p>
+    </div>
+    <figure class="shot tall"><img src="assets/shots/a-product.jpg" alt="商品の編集"><figcaption>商品の編集</figcaption></figure>
+  </div>
+
+  <!-- ================================================== -->
+  <h2 id="settings"><span class="num">6</span>設定（テストモード・通知）</h2>
+  <div class="step">
+    <div>
+      <h4>テストモード</h4>
+      <p>オンにすると、<b>販売期間の外でも誰でも注文できます</b>。決済やLINEの動きを確かめるときに使います。オンのあいだは、管理アプリとお客様の画面の上に赤い帯「テスト中」が出ます。</p>
+      <p class="note warn"><b>LINEでご案内を送る前に、必ずオフに。</b></p>
+
+      <h4 style="margin-top:18px">スマホ通知（この端末）</h4>
+      <p>「この端末で通知を受け取る」を押し、「許可」を選ぶと、その端末にお知らせが届きます。人ごと・端末ごとに、受け取る種類を選べます。</p>
+      <table>
+        <tr><th>通知</th><th>意味</th></tr>
+        <tr><td>カード決済が入った</td><td>発送の準備をはじめる合図</td></tr>
+        <tr><td>銀行振込の注文が入った</td><td>まだ入金はありません</td></tr>
+        <tr><td>振込名義の連絡が届いた</td><td>通帳を見て「入金を確認した」を押す合図</td></tr>
+        <tr><td>振込の期限が過ぎた</td><td>在庫が1つ戻りました（1時間ごとに見回り）</td></tr>
+        <tr><td>売り切れになった</td><td>残りが0になりました（取り置き中を含む）</td></tr>
+        <tr><td>確認が必要な注文</td><td>どの商品か分からない決済・販売数を超えた決済など</td></tr>
+      </table>
+      <p>「テスト通知を送る」で届くか確かめられます。通知を押すと管理アプリが開きます。</p>
+
+      <h4 style="margin-top:18px">在庫の数え方・残りの見せ方</h4>
+      <ul>
+        <li><b>メニューごとに数える</b>：それぞれの商品の「販売数」で売り切れを決めます（ふだんはこちら）。</li>
+        <li><b>パック総数を共有する</b>：玄米もちのパック総数から、商品ごとのパック数を引いていきます。</li>
+        <li><b>残りの見せ方</b>：いつも出す／残り5以下だけ出す／出さない。売り切れの表示はどれでも出ます。</li>
+      </ul>
+
+      <h4 style="margin-top:18px">あなたのログイン・管理者</h4>
+      <p>パスワードの変更、ログアウト、ほかの管理者を「初期パスワードに戻す」ができます。</p>
+    </div>
+    <figure class="shot tall"><img src="assets/shots/a-settings.jpg" alt="設定タブ"><figcaption>設定タブ</figcaption></figure>
+  </div>
+
+  <!-- ================================================== -->
+  <h2 id="sheet"><span class="num">7</span>スプレッドシート</h2>
+  <p class="lead">管理アプリの「📊 スプレッドシートを開く」から開けます。ふだんの操作は管理アプリで足ります。シートは見るためのもの、と考えてください。</p>
+
+  <div class="card">
+    <table>
+      <tr><th>シート</th><th>中身</th><th>さわってよいか</th></tr>
+      <tr><td>URLリスト</td><td>LINEに貼るURL、管理アプリ、決済ページなどの一覧</td><td>見るだけ</td></tr>
+      <tr><td>商品</td><td>商品ごとの価格・販売期間・販売数・決済ページ・公開</td><td>管理アプリから変えるのがおすすめ</td></tr>
+      <tr><td>注文</td><td>ご注文1件につき1行。過去の販売分もすべて残ります</td><td>原則さわらない（下の例外のみ）</td></tr>
+      <tr><td>設定</td><td>振込先、取り置き時間、テスト用の設定など</td><td>振込先など、決まった欄だけ</td></tr>
+      <tr><td>管理者</td><td>お名前・ログインID・暗号化したパスワード</td><td>管理者を足すときだけ（お名前とログインIDを1行）</td></tr>
+      <tr><td>通知</td><td>通知を受け取る端末の一覧</td><td>さわらない</td></tr>
+      <tr><td>ログ</td><td>ログイン・設定変更・通知などの記録</td><td>見るだけ</td></tr>
+      <tr><td>シート1</td><td>もとからあったシート（アプリは使っていません）</td><td>ご自由に</td></tr>
+    </table>
+  </div>
+
+  <h3>注文シートの「状態」</h3>
+  <div class="card">
+    <table>
+      <tr><th>状態</th><th>意味</th><th>在庫</th></tr>
+      <tr><td>仮押さえ</td><td>カードで注文して、まだ決済していない（15分）</td><td>使っている</td></tr>
+      <tr><td>振込待ち</td><td>銀行振込を選んで、まだ入金確認していない（5日）</td><td>使っている</td></tr>
+      <tr><td>支払い済み</td><td>お支払いが済んで、発送待ち</td><td>使っている</td></tr>
+      <tr><td>発送済み</td><td>発送した</td><td>使っている</td></tr>
+      <tr><td>期限切れ</td><td>取り置きの時間内に支払いがなかった</td><td>戻った</td></tr>
+      <tr><td>取り消し</td><td>お客様が取りやめた／運営が取り消した</td><td>戻った</td></tr>
+    </table>
+    <p>「注意」の列に文字が入っている行は、確認が必要なご注文です（管理アプリにも表示されます）。</p>
+  </div>
+
+  <div class="note warn"><b>シートを直接さわるときの注意</b>見出し（1行目）の文字は変えないでください。列の順番の入れ替え・行の削除もしないでください。アプリが読めなくなります。共有設定は「制限付き」のままにしてください（お客様の住所が入っています）。</div>
+
+  <h3>設定シートで入れる欄</h3>
+  <div class="card">
+    <table>
+      <tr><th>キー</th><th>入れるもの</th></tr>
+      <tr><td><code>bank_bank</code> ほか <code>bank_…</code></td><td>振込先（銀行名・支店名・口座種別・口座番号・口座名義）。お客様の振込画面に出ます</td></tr>
+      <tr><td><code>beacon_paid</code></td><td>入金確認のときにお礼のLINE（2通目）を送る先。プロラインの41番シナリオのステップの「実行URL」<br><code>https://autosns.jp/api/call-beacon/ステップID/[[uid]]</code></td></tr>
+      <tr><td><code>hold_minutes</code> / <code>bank_days</code></td><td>カードの取り置き時間（分）／振込の期限（日）</td></tr>
+      <tr><td><code>test_uids</code></td><td>販売期間の前でも注文できる人のLINEのuid（テスト用）。<b>本番前に空に</b></td></tr>
+      <tr><td><code>test_open</code></td><td>テストモード（管理アプリの設定タブで切り替えるので、ここはさわらない）</td></tr>
+    </table>
+  </div>
+
+  <!-- ================================================== -->
+  <h2 id="cases"><span class="num">8</span>こんなときは</h2>
+
+  <h3>「確認が必要な注文」の通知が来た</h3>
+  <div class="card">
+    <ul>
+      <li><b>どの商品の決済か分かりません</b>：アプリを通らずに決済ページから払われたなど。プロラインの「売上履歴」かStripeで商品を確かめ、お客様にLINEでお届け先を聞いてください。注文シートの「商品名」「お届け先」を手で直します。</li>
+      <li><b>アプリを通らない決済</b>：商品は分かっていますが、お届け先が入っていません。LINEで聞いてください。</li>
+      <li><b>販売数を超えた決済</b>：取り置き時間（15分）を過ぎてから払われたなどで、在庫より多く売れました。在庫を確かめ、送れない場合はお客様に連絡して返金してください。</li>
+    </ul>
+  </div>
+
+  <h3>お届け先をまちがえた、と連絡が来た</h3>
+  <div class="card"><p>発送前なら、注文シートの「住所」などを直接直してください。管理アプリにもすぐ反映されます。</p></div>
+
+  <h3 id="forgot">パスワードを忘れた</h3>
+  <div class="card"><p>ほかの管理者に、管理アプリの「設定」→「管理者」→「初期パスワードに戻す」を押してもらいます。そのあと初期パスワードで入り、新しいパスワードを決めます。全員が忘れたときは、とーるさんに連絡してください。</p></div>
+
+  <h3>通知が来ない</h3>
+  <div class="card">
+    <ul>
+      <li>iPhoneは、ホーム画面に追加したアイコンから開いて登録しているか。</li>
+      <li>端末の設定で、通知が「許可」になっているか。</li>
+      <li>管理アプリの設定タブで、その種類の通知がオンになっているか。「テスト通知を送る」で確かめられます。</li>
+    </ul>
+  </div>
+
+  <h3 id="newproduct">新しい商品を売るとき</h3>
+  <div class="card">
+    <ol>
+      <li><b>Stripe</b>で商品と価格を作る。</li>
+      <li><b>プロライン</b>の「決済連携 → 商品を登録する」で決済ボタンを作る。決済成功時のアクションは、今の商品と同じく「41番のシナリオへ移動」にする（外部プログラムは41番に入っているので追加不要）。</li>
+      <li><b>管理アプリ</b>の「商品と在庫」→「＋新しい商品を足す」で、商品名・価格（Stripeと同じ）・販売数・販売期間・決済ページURLを入れ、公開にする。</li>
+      <li>テストモードで注文から決済まで試す → オフに戻す。</li>
+      <li>LPと一斉送信で案内する（URLは今と同じ）。</li>
+    </ol>
+  </div>
+
+  <!-- ================================================== -->
+  <h2 id="launch"><span class="num">9</span>販売を始める前のチェック</h2>
+  <div class="card">
+    <ul class="check">
+      <li>商品ごとの価格が、Stripeの価格と同じ</li>
+      <li>販売数・販売開始・販売終了が正しい</li>
+      <li>3つとも「公開」になっている</li>
+      <li>設定シートに振込先が入っている</li>
+      <li>設定シートの <code>beacon_paid</code> に、41番のステップの実行URLが入っている（振込の方へのお礼LINE）</li>
+      <li>設定シートの <code>test_uids</code> が空</li>
+      <li>管理アプリのテストモードがオフ（赤い帯が出ていない）</li>
+      <li>テストで作った注文行を、注文シートから消した</li>
+      <li>管理者3名がログインでき、通知を受け取れる</li>
+      <li>LINEのボタンは <code>https://d7ix2l6j.autosns.app/cp/F6pJDFrS4s?uid=[[uid]]</code>（URLリストと同じ）</li>
+    </ul>
+  </div>
+
+  <p class="foot">こた家 ご注文アプリ　運用マニュアル　／　画面のしくみや設定でわからないことは、とーるさんへ</p>
+</main>
+</body>
+</html>
