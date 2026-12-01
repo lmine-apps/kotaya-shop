@@ -85,6 +85,9 @@
     $all('[data-orders]').forEach(function (b) { b.onclick = showOrders; });
   }
 
+  /** 商品の内容：改行をそのまま改行として出す */
+  function lines(s) { return esc(s || '').replace(/\r\n?/g, '\n').replace(/\n/g, '<br>'); }
+
   function tagOf(p) {
     if (p.status === 'soldout') return '<span class="tag tag--sold">売り切れ</span>';
     if (p.status === 'before') return '<span class="tag tag--wait">受付前</span>';
@@ -100,7 +103,7 @@
     if (cur && cur.status !== 'open') { S.picked = ''; drawForm(); }
     box.innerHTML = S.data.products.map(function (p) {
       var off = p.status !== 'open', on = p.id === S.picked;
-      var sub = esc(p.sub);
+      var sub = lines(p.sub);
       if (p.status === 'before') sub += '<br>' + esc(p.open_label) + ' から受付';
       return '<button type="button" class="pick' + (on ? ' is-on' : '') + (off ? ' is-off' : '') + '" data-id="' + esc(p.id) + '"' +
         (off ? ' disabled' : '') + ' aria-pressed="' + on + '">' +
@@ -208,7 +211,7 @@
     $('#title').textContent = 'ご注文内容の確認';
     view.innerHTML =
       '<section class="card"><p class="card__title">この内容でよろしいですか？</p><dl class="rows">' +
-      row('メニュー', esc(p.name) + '<br><span style="font-weight:500;font-size:13.5px">' + esc(p.sub) + '</span>') +
+      row('メニュー', esc(p.name) + '<br><span style="font-weight:500;font-size:13.5px">' + lines(p.sub) + '</span>') +
       (p.rice ? row('お米の種類', esc(F.rice)) : '') +
       row('お名前', esc(F.name) + '（' + esc(F.kana) + '）') +
       row('メール', esc(F.email)) + row('電話番号', esc(F.tel)) +

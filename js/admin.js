@@ -283,7 +283,10 @@
     return '<details class="box" data-pid="' + esc(p.id || '') + '"' + (isNew ? ' open' : '') + '>' +
       '<summary><span>' + (isNew ? '新しい商品' : esc(p.name)) + '</span>' +
       (isNew ? '' : '<span class="num">' + yen(p.price) + '　残り ' + (p.remain == null ? '—' : p.remain) + '</span>') + '</summary>' +
-      inp(p, 'name', '商品名') + inp(p, 'sub', '内容（商品名の下に出る説明）') +
+      inp(p, 'name', '商品名') +
+      '<div class="field"><label class="field__label">内容（商品名の下に出る説明）</label>' +
+      '<textarea class="input" data-k="sub" rows="5" maxlength="400" style="resize:vertical;line-height:1.7">' + esc(p.sub || '') + '</textarea>' +
+      '<p class="help">改行すると、お客様のメニューでもそのまま改行されます（400字まで）。</p></div>' +
       '<div class="grid2">' +
       inp(p, 'price', '価格（円・税込送料込み）', 'type="number" inputmode="numeric"', '画面に出す金額です。実際に決済される金額は、Stripeの商品で決まります。必ず同じにしてください。') +
       inp(p, 'cap', 'このメニューの販売数', 'type="number" inputmode="numeric"', shared ? '空にすると、パック総数だけで数えます。' : '空にすると、上限なしになります。') +
