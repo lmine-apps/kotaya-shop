@@ -120,6 +120,8 @@
     if (p.status === 'before') return '<span class="tag tag--wait">受付前</span>';
     if (p.status === 'closed') return '<span class="tag tag--wait">受付終了</span>';
     if (p.status === 'paused') return '<span class="tag tag--wait">受付休止中</span>';
+    if (p.status === 'resale_wait') return '<span class="tag tag--wait">再販予定</span>';
+    if (p.resale && p.status === 'open') return '<span class="tag tag--few">再販</span>' + (p.remain == null ? '' : '<span class="tag tag--few">残り <span class="num">' + p.remain + '</span></span>');
     if (p.status === 'limit') return '<span class="tag tag--wait">ご購入済み</span>';
     if (p.remain == null) return '';
     if (p.remain <= 5) return '<span class="tag tag--few">残り <span class="num">' + p.remain + '</span></span>';
@@ -134,6 +136,7 @@
       var off = p.status !== 'open', on = p.id === S.picked;
       var sub = lines(p.sub);
       if (p.status === 'before') sub += '<br>' + esc(p.open_label) + ' から受付';
+      if (p.status === 'resale_wait') sub += '<br><span class="pick__note">' + esc(p.resale_label) + ' から再販します</span>';
       if (p.status === 'limit') sub += '<br>お一人さま' + p.limit + '個までの商品です。ご購入ありがとうございます。';
       else if (p.limit) sub += '<br><span class="pick__note">お一人さま ' + p.limit + '個まで</span>';
       if (p.ship_note && p.status !== 'soldout') sub += '<br><span class="pick__note">🚚 ' + esc(p.ship_note) + '</span>';
@@ -387,12 +390,13 @@
       closed: '受付は終了しました。', before: 'まだ受付が始まっていません。',
       paused: 'ただいま、ご注文の受付をお休みしています。',
       limit: 'この商品は、お一人さまの購入上限に達しています。',
+      resale_wait: 'この商品は、再販の開始までお待ちください。',
       no_bank: 'ただいま銀行振込は受け付けていません。入力に戻って、クレジットカードをお選びください。',
       missing: '入力に足りないところがあります。入力に戻ってご確認ください。'
     }[code] || '送信できませんでした。電波のよいところで、もう一度お試しください。';
     var e = $('#hold-err'); e.hidden = false; e.textContent = msg;
     btn.disabled = false; btn.textContent = 'この内容で注文する';
-    if (code === 'soldout' || code === 'closed' || code === 'paused' || code === 'limit') {
+    if (code === 'soldout' || code === 'closed' || code === 'paused' || code === 'limit' || code === 'resale_wait') {
       btn.hidden = true;
       A.api('state', { uid: S.uid }).then(function (r) { if (r.ok) S.data = r; });
     }

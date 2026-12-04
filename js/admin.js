@@ -261,6 +261,7 @@
     $('#csv-utf8').onclick = function () { shipCsv(list, false); };
   }
 
+  function prefOf(ad) { var m = /^(東京都|北海道|京都府|大阪府|.{2,3}?県)/.exec(String(ad || '')); return m ? m[1] : ''; }
   function zipH(z) { z = String(z || '').replace(/[^\d]/g, ''); return z.length === 7 ? z.slice(0, 3) + '-' + z.slice(3) : z; }
   function csvLine(a) { return a.map(function (v) { v = String(v == null ? '' : v).replace(/\r?\n/g, ' '); return /[",]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }
 
@@ -269,12 +270,16 @@
     var rows = (picked.length ? picked : list).filter(function (o) { return o.status === 'paid'; });
     if (!rows.length) return A.toast('出す注文がありません');
     var s = S.d.settings;
-    var head = ['注文番号', 'お届け先郵便番号', 'お届け先住所', 'お届け先お名前', 'お届け先電話番号', 'ご依頼主郵便番号', 'ご依頼主住所', 'ご依頼主お名前', 'ご依頼主電話番号',
+    // 住所は「全部ひとつ」の列と、送り状ソフト向けに「都道府県」「それより後」に分けた列の両方を出します
+    var head = ['注文番号', 'お届け先郵便番号', 'お届け先住所', 'お届け先都道府県', 'お届け先住所（都道府県より後）', 'お届け先お名前', 'お届け先電話番号',
+                'ご依頼主郵便番号', 'ご依頼主住所', 'ご依頼主お名前', 'ご依頼主電話番号',
                 '品名', '記事', 'ご注文者', 'お支払い', '金額', '注意'];
     var lines = [csvLine(head)].concat(rows.map(function (o) {
       var g = o.gift, to = g || { name: o.name, zip: o.zip, address: o.address, tel: o.tel };
       var memo = (g ? 'ご注文者 ' + o.name + ' 様より。' : '') + (o.note || '');
-      return csvLine([o.id, zipH(to.zip), to.address, to.name, to.tel || o.tel, zipH(s.sender_zip), s.sender_address, s.sender_name, s.sender_tel,
+      var ad = String(to.address || '').replace(/\s+/g, ' ').trim(), pf = prefOf(ad);
+      return csvLine([o.id, zipH(to.zip), ad, pf, ad.slice(pf.length).trim(), to.name, to.tel || o.tel,
+        zipH(s.sender_zip), s.sender_address, s.sender_name, s.sender_tel,
         o.product_name + (o.rice ? '（' + o.rice + '）' : ''), memo, o.name, o.pay === 'card' ? 'カード' : '銀行振込', o.price, o.warn || '']);
     }));
     var name = 'こた家_送り状_' + new Date().toISOString().slice(0, 10) + '.csv';
@@ -312,11 +317,15 @@
   function stockRow(p) {
     var cap = (p.cap === '' || p.cap == null) ? null : Number(p.cap);
     var pct = cap ? Math.min(100, Math.round(p.sold / cap * 100)) : 0;
-    var tag = { before: '受付前', closed: '受付終了', soldout: '売り切れ', open: '販売中', paused: '受付停止中' }[p.status];
+    var tag = { before: '受付前', closed: '受付終了', soldout: '売り切れ', open: '販売中', paused: '受付停止中', resale_wait: '再販予定' }[p.status];
+    if (p.sale_mode === 'resale' && p.status === 'open') tag = '再販中';
     if (!p.published) tag = '非公開';
+    var left = p.sale_mode === 'normal' ? p.remain : p.avail;
+    var extra = p.sale_mode === 'frozen' ? '　<span class="badge badge--wait">再販待ち ' + p.waiting + '</span>'
+      : p.sale_mode === 'resale_wait' ? '　<span class="badge badge--wait">' + A.fmtDate(p.resale_at, true) + ' 再販（待ち ' + p.waiting + '）</span>' : '';
     return '<div class="stock"><span class="stock__name">' + esc(p.name) +
-      ' <span class="badge badge--' + (p.status === 'open' && p.published ? 'paid' : 'off') + '">' + tag + '</span></span>' +
-      '<span class="stock__num">残り ' + (p.remain == null ? '—' : p.remain) + '<small>（売れた数 ' + p.sold + (cap != null ? ' / ' + cap : '') + '）</small></span>' +
+      ' <span class="badge badge--' + (p.status === 'open' && p.published ? 'paid' : 'off') + '">' + tag + '</span>' + extra + '</span>' +
+      '<span class="stock__num">残り ' + (left == null ? '—' : left) + '<small>（売れた数 ' + p.sold + (cap != null ? ' / ' + cap : '') + '）</small></span>' +
       '<span class="bar"><i style="width:' + pct + '%"></i></span></div>';
   }
 
@@ -415,13 +424,41 @@
         'お客様のメニューと「ご注文の確認」に出ます。空なら、設定の「発送の目安（決まった文）」が出ます。') +
       inp(p, 'limit', 'お一人さまの購入上限（任意）', 'type="number" inputmode="numeric" min="1" placeholder="上限なし"',
         'この販売期間に、お一人さまが買える数です。空なら上限なし。') +
-      '</div>' +
+      '</div>' + resaleHtml(p, isNew) +
       '<label class="sw"><input type="checkbox" data-k="rice"' + (p.rice ? ' checked' : '') + '>お米の種類（玄米・白米）を選んでもらう</label>' +
       '<label class="sw" style="margin-top:8px"><input type="checkbox" data-k="published"' + (p.published ? ' checked' : '') + '>お客様の画面に出す（公開）</label>' +
       '<div class="btns" style="margin-top:16px"><button class="btn btn--sm" data-save>この内容で保存する</button></div>' +
       (isNew ? '' : '<div class="pmove"><button class="btn btn--sm btn--ghost" data-move="-1">↑ 上へ</button><button class="btn btn--sm btn--ghost" data-move="1">↓ 下へ</button>' +
         '<button class="btn btn--sm btn--ghost" data-copy>📋 この商品を複製</button></div>') +
       '</details>';
+  }
+
+  /* 売り切れ・再販：戻った分を保留するか／いまの状態／再販の予約 */
+  function resaleHtml(p, isNew) {
+    var hold = p.hold_returns !== false;
+    var now = '';
+    if (!isNew) {
+      now = p.sale_mode === 'frozen' ? '<b>売り切れ</b>（' + A.fmtDate(p.soldout_at, true) + '）。キャンセルなどで戻った <b>再販待ち ' + p.waiting + ' 個</b>'
+        : p.sale_mode === 'resale_wait' ? '<b>再販の予約中</b>：' + A.fmtDate(p.resale_at, true) + ' から（再販待ち ' + p.waiting + ' 個）'
+        : p.sale_mode === 'resale' ? '<b>再販中</b>：残り ' + (p.avail == null ? '—' : p.avail) + ' 個'
+        : 'ふつうの販売中（売り切れの記録なし）';
+    }
+    return '<div class="field resale"><span class="field__label">売り切れ・再販</span>' +
+      '<label class="sw"><input type="checkbox" data-k="hold_returns"' + (hold ? ' checked' : '') + '>売り切れのあとに戻った分は、すぐに売らない（再販にまわす）</label>' +
+      '<p class="help">一度売り切れになったあと、キャンセルや振込の期限切れで戻った分を「再販待ち」としてためておきます。売り切れをLINEでご案内したあとに、こっそり買えてしまうのを防ぎます。</p>' +
+      (isNew ? '' :
+        '<p class="help" style="margin-top:8px">いまの状態：' + now + '</p>' +
+        (p.sale_mode !== 'normal'
+          ? '<label class="sw" style="margin-top:8px"><input type="checkbox" data-k="resale_on"' + (p.resale_on ? ' checked' : '') + '>再販する</label>' +
+            '<div class="grid2" data-resale' + (p.resale_on ? '' : ' hidden') + '>' +
+            '<div class="field"><label class="field__label">再販の開始（日時）</label><input class="input" type="datetime-local" step="60" data-k="resale_at" value="' + esc(p.resale_at || '') + '">' +
+            '<p class="help">空なら、保存したらすぐ再販します。開始までは、お客様のメニューに「◯月◯日 再販予定」と出ます。</p></div>' +
+            '<div class="field"><label class="field__label">再販する数</label><input class="input" type="number" inputmode="numeric" min="1" data-k="resale_cap" value="' + esc(p.resale_cap || '') + '" placeholder="空＝戻った分ぜんぶ（いま ' + p.waiting + ' 個）">' +
+            '<p class="help">再販の分が売り切れたら、また「売り切れ」に戻ります。</p></div></div>' +
+            '<div class="pmove"><button type="button" class="btn btn--sm btn--ghost" data-unfreeze>売り切れの記録を消して、ふつうの販売に戻す</button></div>' +
+            '<p class="help">販売数を増やして売り足すときなどに使います。</p>'
+          : '')) +
+      '</div>';
   }
 
   /* 販売期間：4つの選び方 ＋ カレンダー（日時）。空の欄は「期限なし」としてGASに渡ります */
@@ -509,9 +546,20 @@
         var id = b.closest('details').getAttribute('data-pid');
         var p = S.d.products.filter(function (x) { return x.id === id; })[0];
         // 中身はそのまま、ID・販売期間・公開は空にして「新しい商品」として開く（保存して初めてできます）
-        var c = Object.assign({}, p, { id: '', name: p.name + '（コピー）', open_at: '', close_at: '', published: false });
+        var c = Object.assign({}, p, { id: '', name: p.name + '（コピー）', open_at: '', close_at: '', published: false,
+          sale_mode: 'normal', soldout_at: '', resale_on: false, resale_at: '', resale_cap: '' });
         openNew(c, '「' + p.name + '」の複製');
       };
+    });
+    $all('[data-unfreeze]').forEach(function (b) {
+      b.onclick = function () {
+        var id = b.closest('details').getAttribute('data-pid');
+        A.ask({ title: 'ふつうの販売に戻しますか？', body: '売り切れの記録を消します。いま残っている数（再販待ちの分も）を、すぐに売ります。再販の予約も消えます。', yes: '戻す' })
+          .then(function (y) { if (y) act('admin_product_unfreeze', { id: id }, 'ふつうの販売に戻しました'); });
+      };
+    });
+    $all('[data-k=resale_on]').forEach(function (c) {
+      c.onchange = function () { var g = $('[data-resale]', c.closest('details')); if (g) g.hidden = !c.checked; };
     });
     bindSave(); bindPeriods();
   }
@@ -538,6 +586,8 @@
         if (mode === 'until') { p.open_at = ''; if (!p.close_at) return A.toast('販売終了の日時を選んでください'); }
         if (mode === 'range' && (!p.open_at || !p.close_at)) return A.toast('販売開始と販売終了の日時を選んでください');
         if (p.open_at && p.close_at && p.open_at > p.close_at) return A.toast('販売終了が、販売開始より前になっています');
+        if (p.resale_on && p.resale_at && p.close_at && p.resale_at > p.close_at) return A.toast('再販の開始が、販売終了より後になっています。販売期間ものばしてください');
+        if (p.resale_on !== true && p.resale_on !== false) { delete p.resale_at; delete p.resale_cap; }
         act('admin_product_save', { product: p }, '保存しました');
       };
     });
@@ -551,8 +601,14 @@
     os.forEach(function (o) { if (o.ordered_at) months[o.ordered_at.slice(0, 7)] = 1; });
     var mlist = Object.keys(months).sort().reverse();
     var m = S.month || 'all';
-    if (m !== 'all' && !months[m]) m = 'all';
-    var inRange = os.filter(function (o) { return m === 'all' || (o.ordered_at || '').slice(0, 7) === m; });
+    if (m !== 'all' && m !== 'custom' && !months[m]) m = 'all';
+    // 期間を決める（日付は「ご注文日」で、両端の日を含む）
+    var R = S.range || (S.range = { from: '', to: '' });
+    var inRange = os.filter(function (o) {
+      var d = (o.ordered_at || '').slice(0, 10);
+      if (m === 'custom') return (!R.from || d >= R.from) && (!R.to || d <= R.to);
+      return m === 'all' || d.slice(0, 7) === m;
+    });
     var sold = inRange.filter(function (o) { return o.status === 'paid' || o.status === 'shipped'; });
     var waiting = inRange.filter(function (o) { return o.status === 'bank_wait'; });
     function sum(a) { return a.reduce(function (s, o) { return s + Number(o.price || 0); }, 0); }
@@ -563,13 +619,28 @@
       return '<tr><td>' + esc(k) + '</td><td class="n">' + byP[k].length + ' 件</td><td class="n">' + yen(sum(byP[k])) + '</td></tr>';
     }).join('');
     var card = sold.filter(function (o) { return o.pay === 'card'; }), bank = sold.filter(function (o) { return o.pay === 'bank'; });
-    var mLabel = function (k) { return k === 'all' ? 'すべての期間' : Number(k.slice(0, 4)) + '年' + Number(k.slice(5, 7)) + '月'; };
+    var dLabel = function (s) { return s ? Number(s.slice(5, 7)) + '/' + Number(s.slice(8, 10)) : ''; };
+    var mLabel = function (k) {
+      if (k === 'all') return 'すべての期間';
+      if (k === 'custom') return (R.from || R.to) ? (dLabel(R.from) || 'はじめ') + '〜' + (dLabel(R.to) || 'いま') : '期間を決める';
+      return Number(k.slice(0, 4)) + '年' + Number(k.slice(5, 7)) + '月';
+    };
 
     view.innerHTML =
       '<p class="sec">売上のまとめ</p>' +
-      '<div class="chips">' + ['all'].concat(mlist).map(function (k) {
-        return '<button class="chip' + (m === k ? ' is-on' : '') + '" data-m="' + k + '">' + mLabel(k) + '</button>';
+      '<div class="chips">' + ['all'].concat(mlist).concat(['custom']).map(function (k) {
+        return '<button class="chip' + (m === k ? ' is-on' : '') + '" data-m="' + k + '">' + (k === 'custom' ? '📅 ' : '') + mLabel(k) + '</button>';
       }).join('') + '</div>' +
+      (m === 'custom'
+        ? '<div class="box"><div class="grid2">' +
+          '<div class="field"><label class="field__label" for="r-from">はじめの日</label><input class="input" type="date" id="r-from" value="' + esc(R.from) + '"></div>' +
+          '<div class="field"><label class="field__label" for="r-to">おわりの日</label><input class="input" type="date" id="r-to" value="' + esc(R.to) + '"></div></div>' +
+          '<p class="help" style="margin:0">「ご注文日」で数えます（両方の日を含む）。片方だけでもかまいません。販売期間で見たいときは、商品の販売開始〜販売終了の日を入れてください。</p>' +
+          (S.d.products.some(function (p) { return p.open_at || p.close_at; })
+            ? '<div class="chips" style="margin:10px 0 0">' + S.d.products.filter(function (p) { return p.open_at || p.close_at; }).map(function (p) {
+                return '<button class="chip" data-pr="' + esc(p.id) + '">' + esc(p.name) + 'の販売期間</button>';
+              }).join('') + '</div>' : '') + '</div>'
+        : '') +
       '<div class="tiles">' + tile(sold.length + '件', '売れた数（支払い済み）', false) + tile(yen(sum(sold)), '売上（支払い済み）', false) +
       tile(waiting.length + '件', '入金待ち', waiting.length > 0) + tile(yen(sum(waiting)), '入金待ちの金額', false) + '</div>' +
       '<p class="sec">商品ごと（' + esc(mLabel(m)) + '）</p><div class="box">' +
@@ -583,6 +654,16 @@
       '<div class="tools"><button class="btn btn--sm btn--ghost" id="sales-csv">📄 この期間の売上をCSVで出す（Excel用）</button></div>';
 
     $all('[data-m]').forEach(function (b) { b.onclick = function () { S.month = b.getAttribute('data-m'); drawSales(); }; });
+    if ($('#r-from')) {
+      $('#r-from').onchange = function () { R.from = this.value; drawSales(); };
+      $('#r-to').onchange = function () { R.to = this.value; drawSales(); };
+      $all('[data-pr]').forEach(function (b) {
+        b.onclick = function () {
+          var p = S.d.products.filter(function (x) { return x.id === b.getAttribute('data-pr'); })[0];
+          R.from = (p.open_at || '').slice(0, 10); R.to = (p.close_at || '').slice(0, 10); drawSales();
+        };
+      });
+    }
     $('#sales-csv').onclick = function () {
       if (!sold.length) return A.toast('この期間に、支払い済みのご注文はありません');
       var head = ['注文番号', 'ご注文日', 'お支払い日', '発送日', '商品', 'お米', '金額', 'お支払い方法', '状態', 'お名前', 'お届け先の都道府県'];
@@ -590,9 +671,9 @@
         var ad = (o.gift ? o.gift.address : o.address) || '';
         return csvLine([o.id, (o.ordered_at || '').replace('T', ' '), (o.paid_at || '').replace('T', ' '), (o.shipped_at || '').replace('T', ' '),
           o.product_name, o.rice || '', o.price, o.pay === 'card' ? 'カード' : '銀行振込', o.status === 'shipped' ? '発送済み' : '発送待ち',
-          o.name, (/^(.{2,3}?[都道府県])/.exec(ad) || [])[1] || '']);
+          o.name, prefOf(ad)]);
       }));
-      download('こた家_売上_' + (m === 'all' ? 'すべて' : m) + '.csv', lines.join('\r\n') + '\r\n', false);
+      download('こた家_売上_' + (m === 'all' ? 'すべて' : m === 'custom' ? (R.from || 'はじめ') + '〜' + (R.to || 'いま') : m) + '.csv', lines.join('\r\n') + '\r\n', false);
     };
   }
 

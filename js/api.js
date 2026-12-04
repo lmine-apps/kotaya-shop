@@ -299,23 +299,46 @@
       if (!s.test_open && s.pause) return 'paused';
       if (!s.test_open && a && now < a) return 'before';
       if (!s.test_open && b && now > b) return 'closed';
-      if (remainOf(d, p) <= 0) return 'soldout';
+      var ss = saleState(d, p);
+      if (ss.mode === 'resale_wait') return 'resale_wait';
+      if (ss.avail <= 0) return 'soldout';
       if (uid && Number(p.limit) > 0 && d.orders.filter(function (o) {
         return o.uid === uid && o.product === p.id && ACTIVE[o.status] && o.status !== 'hold';
       }).length >= Number(p.limit)) return 'limit';
       return 'open';
     }
+    /* 売り切れのあとの戻り分と再販（本番のGASと同じ考え方） */
+    function saleState(d, p) {
+      var r = remainOf(d, p);
+      if (p.hold_returns === false || !p.soldout_at) return { mode: 'normal', avail: r, waiting: 0 };
+      var waiting = isFinite(r) ? Math.max(0, r) : 0;
+      if (p.resale_on) {
+        var st = jst(p.resale_at);
+        if (st && new Date() < st) return { mode: 'resale_wait', avail: 0, waiting: waiting, at: p.resale_at };
+        var since = st || jst(p.soldout_at), cap = Number(p.resale_cap) || 0;
+        var n = d.orders.filter(function (o) { return o.product === p.id && ACTIVE[o.status] && jst(o.ordered_at) >= since; }).length;
+        return { mode: 'resale', avail: cap > 0 ? Math.min(r, cap - n) : r, waiting: waiting, at: p.resale_at };
+      }
+      return { mode: 'frozen', avail: 0, waiting: waiting };
+    }
+    function markSoldout(d, p) {
+      if (!p || p.hold_returns === false) return;
+      var ss = saleState(d, p);
+      if ((ss.mode === 'normal' || ss.mode === 'resale') && ss.avail <= 0) { p.soldout_at = iso(new Date()); if (ss.mode === 'resale') p.resale_on = false; }
+    }
+
     function prefs(d) { return String(d.settings.extra_ship_prefs || '').split(/[,、\s]+/).filter(function (x) { return x; }); }
     function shipNote(d, p) { return (p && p.ship_note) || d.settings.ship_note_default || ''; }
 
     function publicProduct(d, p, uid) {
-      var r = remainOf(d, p), st = statusOf(d, p, uid), mode = d.settings.remain_display;
+      var ss = saleState(d, p), r = ss.avail, st = statusOf(d, p, uid), mode = d.settings.remain_display;
       var show = st === 'open' && isFinite(r) && (mode === 'always' || (mode === 'few' && r <= 5));
       return {
         id: p.id, name: p.name, sub: p.sub, price: p.price, img: imgUrl(p.img_src), rice: !!p.rice, status: st,
         remain: show ? r : null,
         open_label: fmtDate(p.open_at, true), close_label: fmtDate(p.close_at, true),
-        ship_note: shipNote(d, p), limit: Number(p.limit) > 0 ? Number(p.limit) : 0
+        ship_note: shipNote(d, p), limit: Number(p.limit) > 0 ? Number(p.limit) : 0,
+        resale_label: ss.mode === 'resale_wait' ? fmtDate(ss.at, true) : '', resale: ss.mode === 'resale'
       };
     }
 
@@ -420,7 +443,7 @@
           note: d.settings.note_on !== false ? String(q.note || '').trim().slice(0, 300) : '', gift: gift,
           warn: extra ? '追加送料の地域（' + extra + '）です。発送の前に、送料をお客様へご連絡ください' : ''
         };
-        d.orders.push(o); save(d);
+        d.orders.push(o); markSoldout(d, p); save(d);
         var out = { ok: true, order: publicOrder(d, o) };
         if (o.pay === 'card') out.pay_url = p.pay_url || '';
         return out;
@@ -496,8 +519,10 @@
           sheet_url: 'https://docs.google.com/spreadsheets/',   // デモ用（本番はGASが本物のURLを返します）
           admins: d.admins.map(function (a) { return { name: a.name, login: a.login, is_me: a === meA, initial: false }; }),
           products: d.products.slice().sort(function (a, b) { return a.order - b.order; }).map(function (p) {
-            var r = remainOf(d, p);
-            return Object.assign({}, p, { img: imgUrl(p.img_src), sold: sold(d, p), remain: isFinite(r) ? r : null, status: statusOf(d, p) });
+            var r = remainOf(d, p), ss = saleState(d, p);
+            return Object.assign({}, p, { img: imgUrl(p.img_src), sold: sold(d, p), remain: isFinite(r) ? r : null, status: statusOf(d, p),
+              hold_returns: p.hold_returns !== false, sale_mode: ss.mode, waiting: ss.waiting, avail: isFinite(ss.avail) ? ss.avail : null,
+              resale_on: !!p.resale_on, resale_at: p.resale_at || '', resale_cap: p.resale_cap || '', soldout_at: p.soldout_at || '' });
           }),
           pool_used: d.products.reduce(function (s, p) { return s + sold(d, p) * Number(p.packs || 0); }, 0),
           orders: d.orders.map(function (o) {
@@ -546,6 +571,11 @@
         }
         ['name', 'sub', 'pay_url', 'open_at', 'close_at', 'img_src', 'ship_note'].forEach(function (k) { p[k] = String(x[k] || '').trim(); });
         p.limit = Number(x.limit) > 0 ? Math.floor(Number(x.limit)) : '';
+        if (x.hold_returns === true || x.hold_returns === false) p.hold_returns = x.hold_returns;
+        if (x.resale_on === true || x.resale_on === false) {
+          p.resale_on = x.resale_on; p.resale_at = String(x.resale_at || ''); p.resale_cap = Number(x.resale_cap) > 0 ? Math.floor(Number(x.resale_cap)) : '';
+        }
+        markSoldout(d, p);
         p.price = Number(x.price || 0);
         p.cap = (x.cap === '' || x.cap == null) ? '' : Number(x.cap);
         p.packs = Number(x.packs || 0);
@@ -561,6 +591,7 @@
         if (s.pool_total != null && s.pool_total !== '') d.settings.pool_total = Number(s.pool_total);
         if (['always', 'few', 'none'].indexOf(s.remain_display) > -1) d.settings.remain_display = s.remain_display;
         if (s.test_open === true || s.test_open === false) d.settings.test_open = s.test_open;
+        if (s.test_open === false) d.products.forEach(function (p) { p.soldout_at = ''; p.resale_on = false; });
         ['pause', 'notice_on', 'allow_bank', 'show_soldout', 'note_on', 'gift_on'].forEach(function (k) { if (s[k] === true || s[k] === false) d.settings[k] = s[k]; });
         ['pause_text', 'notice_text', 'extra_ship_prefs', 'ship_note_default', 'sender_name', 'sender_zip', 'sender_address', 'sender_tel',
          'bank_bank', 'bank_branch', 'bank_type', 'bank_number', 'bank_holder'].forEach(function (k) { if (typeof s[k] === 'string') d.settings[k] = s[k].trim(); });
@@ -583,6 +614,13 @@
         });
         save(d);
         return { ok: true, done: done, line_sent: done, line_ng: 0, skipped: (q.order_ids || []).length - done };
+      },
+
+      admin_product_unfreeze: function (d, q) {
+        var p = d.products.filter(function (x) { return x.id === q.id; })[0];
+        if (!p) return { ok: false, error: 'not_found' };
+        p.soldout_at = ''; p.resale_on = false; save(d);
+        return { ok: true };
       },
 
       admin_product_move: function (d, q) {
