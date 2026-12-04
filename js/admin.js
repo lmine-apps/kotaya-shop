@@ -37,7 +37,8 @@
     S.d = null; $('#me').textContent = '';
     $('.tabs').hidden = true; $('#testbar').hidden = true; $('#links').hidden = true;
     view.innerHTML =
-      '<div class="box" style="max-width:420px;margin:28px auto 0"><p class="sec" style="margin-top:0">ログイン</p>' +
+      '<div class="box" style="max-width:420px;margin:28px auto 0"><img class="chara chara--sm" src="assets/chara.webp" alt="" width="360" height="336">' +
+      '<p class="sec center" style="margin-top:0">ログイン</p>' +
       (msg ? '<p class="err">' + esc(msg) + '</p>' : '') +
       '<form id="login" novalidate>' +
       '<div class="field"><label class="field__label" for="lg-id">ログインID</label>' +
@@ -196,7 +197,7 @@
       }).join('') + '</div>' +
       '<div class="field"><input class="input" id="q" placeholder="お名前・電話・注文番号でさがす" value="' + esc(S.q) + '"></div>' +
       '<div id="list">' + (list.length ? list.map(function (o) { return orderCard(o, same); }).join('')
-        : '<div class="box center" style="color:var(--brown-sub)">あてはまるご注文はありません</div>') + '</div>';
+        : '<div class="box center" style="color:var(--brown-sub)"><img class="chara chara--sm" src="assets/chara.webp" alt="" width="360" height="336">あてはまるご注文はありません</div>') + '</div>';
 
     $all('.chip').forEach(function (c) { c.onclick = function () { S.filter = c.getAttribute('data-f'); drawOrders(); }; });
     var qi = $('#q');

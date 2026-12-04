@@ -12,8 +12,27 @@
 <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Zen+Maru+Gothic:wght@500;700;900&family=Kiwi+Maru:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<link rel="preload" href="assets/chara.webp" as="image" type="image/webp">
 </head>
 <body>
+<!-- 起動画面：キャラクターが「ぽん」と出て、1.3秒ほどで消える。同じタブでは最初の1回だけ -->
+<div id="splash" class="splash" aria-hidden="true">
+  <div class="splash__stage"><span class="splash__ring"></span><span class="splash__sun"></span><img class="splash__img" src="assets/chara.webp" alt="" width="360" height="336"></div>
+  <p class="splash__name">こた家</p>
+  <div class="splash__dots"><i></i><i></i><i></i></div>
+</div>
+<script>
+(function () {
+  var el = document.getElementById('splash'), seen = false;
+  try { seen = sessionStorage.getItem('kotaya_splash') === '1'; sessionStorage.setItem('kotaya_splash', '1'); } catch (e) {}
+  if (seen || navigator.webdriver) { el.parentNode.removeChild(el); return; }
+  var done = false;
+  function hide() { if (done) return; done = true; el.classList.add('is-out'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400); }
+  setTimeout(hide, 1300);
+  el.addEventListener('click', hide);       // タップしたらすぐ消える
+  window.addEventListener('error', hide);   // 何かあっても必ず消す
+})();
+</script>
 <div id="demo" class="demo" hidden>デモモード（この端末の中だけで動いています）<a id="demo-admin" href="admin.html?mock=1">管理アプリを見る</a></div>
 
 <div id="testbar" class="testbar" hidden>ただいまテスト中です（実際のご注文の受付ではありません）</div>

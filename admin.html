@@ -17,6 +17,7 @@
 <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Zen+Maru+Gothic:wght@500;700;900&family=Kiwi+Maru:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<link rel="preload" href="assets/chara.webp" as="image" type="image/webp">
 <style>
 /* 管理アプリは一覧と数字が多いので、色と書体は同じまま、飾りを控えめにしています */
 body { font-size: 15px; line-height: 1.7; letter-spacing: .03em; }
@@ -70,12 +71,30 @@ details.box[open] > summary { margin-bottom: 14px; padding-bottom: 10px; border-
 </style>
 </head>
 <body>
+<!-- 起動画面：キャラクターが「ぽん」と出て、1.3秒ほどで消える。同じタブでは最初の1回だけ -->
+<div id="splash" class="splash" aria-hidden="true">
+  <div class="splash__stage"><span class="splash__ring"></span><span class="splash__sun"></span><img class="splash__img" src="assets/chara.webp" alt="" width="360" height="336"></div>
+  <p class="splash__name">こた家　管理アプリ</p>
+  <div class="splash__dots"><i></i><i></i><i></i></div>
+</div>
+<script>
+(function () {
+  var el = document.getElementById('splash'), seen = false;
+  try { seen = sessionStorage.getItem('kotaya_splash_admin') === '1'; sessionStorage.setItem('kotaya_splash_admin', '1'); } catch (e) {}
+  if (seen || navigator.webdriver) { el.parentNode.removeChild(el); return; }
+  var done = false;
+  function hide() { if (done) return; done = true; el.classList.add('is-out'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400); }
+  setTimeout(hide, 1300);
+  el.addEventListener('click', hide);
+  window.addEventListener('error', hide);
+})();
+</script>
 <div id="demo" class="demo" hidden>デモモード（見本のご注文は、すべて架空のものです）<a href="index.html?mock=1">お客様の画面を見る</a></div>
 
 <div id="testbar" class="testbar" hidden>テストモード中：販売期間の外でも誰でも注文できます（設定タブでオフ）</div>
 <header class="abar">
   <div class="abar__in">
-    <div class="abar__top"><p class="abar__title">こた家　管理アプリ</p><span class="abar__me" id="me"></span></div>
+    <div class="abar__top"><p class="abar__title"><img class="chara chara--xs" src="assets/chara.webp" alt="">こた家　管理アプリ</p><span class="abar__me" id="me"></span></div>
     <div class="abar__links" id="links" hidden></div>
     <nav class="tabs">
       <button class="tab is-on" data-tab="orders">ご注文</button>

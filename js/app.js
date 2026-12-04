@@ -57,7 +57,7 @@
     stopTimer(); clearTimeout(S.reload);
     var ps = S.data.products;
     if (!ps.length) {
-      view.innerHTML = '<div class="card center"><p class="card__title">ただいま、販売中の商品はありません</p>' +
+      view.innerHTML = '<div class="card center">' + CHARA('chara--sm') + '<p class="card__title">ただいま、販売中の商品はありません</p>' +
         '<p class="small center">次回のご案内は、公式LINEでお届けします。</p></div>' + ordersLink();
       return;
     }
@@ -84,6 +84,9 @@
   function bindOrdersLink() {
     $all('[data-orders]').forEach(function (b) { b.onclick = showOrders; });
   }
+
+  /** こた家のキャラクター（お礼・お知らせのそばに） */
+  function CHARA(mod) { return '<img class="chara ' + (mod || '') + '" src="assets/chara.webp" alt="" width="360" height="336">'; }
 
   /** 商品の内容：改行をそのまま改行として出す */
   function lines(s) { return esc(s || '').replace(/\r\n?/g, '\n').replace(/\n/g, '<br>'); }
@@ -372,7 +375,7 @@
     $('#title').textContent = 'ご連絡ありがとうございます';
     window.scrollTo(0, 0);
     view.innerHTML =
-      '<section class="card center"><p class="card__title">振込完了のご連絡を受け付けました</p>' +
+      '<section class="card center">' + CHARA('') + '<p class="card__title">振込完了のご連絡を受け付けました</p>' +
       '<p class="small center">' + esc(fmtDay(o.bank_date)) + '・' + esc(o.bank_kana) + ' 名義<br>' +
       'ご入金を確認しだい、LINEでお知らせします。<br>確認には、少しお時間をいただくことがあります。</p>' +
       '<div class="btns"><button type="button" class="btn btn--sm" data-orders>ご注文の内容を確認する</button></div></section>';
@@ -409,7 +412,7 @@
 
     var justPaid = A.qs.get('paid'), head = '';
     if (justPaid && orders.some(function (o) { return o.id === justPaid && o.status === 'paid'; })) {
-      head = '<div class="notice center"><strong>ご注文ありがとうございます。</strong><br>お支払いを確認しました。</div>';
+      head = '<div class="notice center">' + CHARA('') + '<strong>ご注文ありがとうございます。</strong><br>お支払いを確認しました。</div>';
     }
     var canBuy = (S.data.products || []).some(function (p) { return p.status === 'open'; });
     view.innerHTML = head + orders.map(orderCard).join('') +
