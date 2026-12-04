@@ -148,7 +148,8 @@
     var b = $('#reload');
     if (b) { if (b.disabled) return; b.disabled = true; b.firstChild.textContent = '🔄 読み込み中…'; }
     var y = window.scrollY;
-    load().then(function () { window.scrollTo(0, y); if (S.d) A.toast('最新の内容にしました'); });
+    A.checkUpdate().then(function (moving) { if (!moving) return go(); });
+    function go() { return load().then(function () { window.scrollTo(0, y); if (S.d) A.toast('最新の内容にしました'); }); }
   }
 
   function act(action, data, msg) {

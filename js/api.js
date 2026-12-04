@@ -115,6 +115,26 @@
     setTimeout(function () { t.classList.remove('is-on'); setTimeout(function () { t.remove(); }, 300); }, 2600);
   }
 
+  /* ---------- 新しい版が出ていたら、自分で読み直す ----------
+   * ブラウザやホーム画面のアプリは、前に読んだファイルをしばらく使い続けることがあります。
+   * version.json（毎回取りに行く）と、この画面の版（<meta name="app-version">）がちがえば、
+   * URLに版を付けて開き直します（URLが変わるので、必ず新しいファイルが届く）。 */
+  function checkUpdate() {
+    var meta = document.querySelector('meta[name="app-version"]');
+    var mine = meta ? meta.getAttribute('content') : '';
+    if (!mine || mine === '0' || MOCK) return Promise.resolve(false);
+    return fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.v || j.v === mine) return false;
+      var p = new URLSearchParams(location.search);
+      if (p.get('_v') === j.v) return false;          // 開き直しても古いまま → くり返さない
+      p.set('_v', j.v);
+      location.replace(location.pathname + '?' + p.toString() + location.hash);
+      return true;
+    }).catch(function () { return false; });
+  }
+  checkUpdate();
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) checkUpdate(); });
+
   /* ---------- 本番の通信 ---------- */
 
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
@@ -543,6 +563,6 @@
   g.App = {
     chrome: chrome, setStep: setStep, imgUrl: imgUrl,
     MOCK: MOCK, qs: qs, api: api, esc: esc, yen: yen, $: $, $all: $all,
-    jst: jst, fmtDate: fmtDate, pickUid: pickUid, pickLineName: pickLineName, link: link, ask: ask, toast: toast
+    jst: jst, fmtDate: fmtDate, pickUid: pickUid, pickLineName: pickLineName, link: link, checkUpdate: checkUpdate, ask: ask, toast: toast
   };
 })(window);
