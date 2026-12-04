@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="202612041631">
+<meta name="app-version" content="202612041703">
 <title>管理アプリ｜こた家</title>
 <link rel="manifest" href="manifest-admin.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -17,7 +17,7 @@
 <link href="https://fonts.googleapis.com" rel="preconnect">
 <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Zen+Maru+Gothic:wght@500;700;900&family=Kiwi+Maru:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=202612041631">
+<link rel="stylesheet" href="css/style.css?v=202612041703">
 <link rel="preload" href="assets/chara.webp" as="image" type="image/webp">
 <style>
 /* 管理アプリは一覧と数字が多いので、色と書体は同じまま、飾りを控えめにしています */
@@ -72,6 +72,23 @@ details.box[open] > summary { margin-bottom: 14px; padding-bottom: 10px; border-
 .sw { display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer; }
 .sw input { width: 22px; height: 22px; accent-color: var(--accent); }
 .help { color: var(--brown-sub); font-size: 13px; line-height: 1.7; margin: 4px 0 0; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.tools .btn { flex: 1 1 200px; width: auto; max-width: none; margin: 0; min-height: 42px; font-size: 14px; }
+.bulk { position: sticky; bottom: 10px; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; margin: 12px 0; background: var(--brown); color: #fff; border-radius: 14px; box-shadow: 0 4px 0 rgba(0,0,0,.15); }
+.bulk .btn { width: auto; margin: 0; min-height: 40px; font-size: 14px; flex: 1 1 auto; }
+.bulk label { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
+.pick-ord { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; margin: 0 0 6px; cursor: pointer; }
+.pick-ord input, .bulk input { width: 22px; height: 22px; accent-color: var(--accent); }
+.ord__gift { margin: 8px 0 0; padding: 8px 10px; background: #fffbe6; border: 2px dashed var(--yellow-lo); border-radius: 10px; font-size: 13.5px; line-height: 1.7; }
+.ord__note { margin: 8px 0 0; padding: 8px 10px; background: #fff; border-left: 4px solid var(--orange); font-size: 13.5px; white-space: pre-line; }
+.pmove { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; }
+.pmove .btn { width: auto; margin: 0; min-height: 36px; font-size: 13px; flex: 0 0 auto; }
+.stbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.stbl th, .stbl td { padding: 8px 6px; border-bottom: 2px dotted var(--line); text-align: left; }
+.stbl td.n, .stbl th.n { text-align: right; font-family: var(--f-num); white-space: nowrap; }
+.stbl tr.sum td { font-weight: 700; border-bottom: 0; }
+textarea.input { resize: vertical; line-height: 1.7; }
+@media (max-width: 560px) { .tab { font-size: 13.5px; white-space: nowrap; padding-left: 2px; padding-right: 2px; } }
 @media (max-width: 560px) { .ord__btns .btn { flex-basis: 100%; } .stock { grid-template-columns: 1fr; } .stock__num { text-align: left; } .tiles { grid-template-columns: repeat(2, 1fr); } .grid2 { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -97,6 +114,7 @@ details.box[open] > summary { margin-bottom: 14px; padding-bottom: 10px; border-
 <div id="demo" class="demo" hidden>デモモード（見本のご注文は、すべて架空のものです）<a href="index.html?mock=1">お客様の画面を見る</a></div>
 
 <div id="testbar" class="testbar" hidden>テストモード中：販売期間の外でも誰でも注文できます（設定タブでオフ）</div>
+<div id="pausebar" class="testbar" style="background:#7a4a12" hidden>⏸ 受付を一時停止しています（お客様は注文できません。設定タブで再開）</div>
 <header class="abar">
   <div class="abar__in">
     <div class="abar__top"><p class="abar__title"><img class="chara chara--xs" src="assets/chara.webp" alt="">こた家　管理アプリ</p><span class="abar__me" id="me"></span></div>
@@ -104,6 +122,7 @@ details.box[open] > summary { margin-bottom: 14px; padding-bottom: 10px; border-
     <nav class="tabs">
       <button class="tab is-on" data-tab="orders">ご注文</button>
       <button class="tab" data-tab="products">商品と在庫</button>
+      <button class="tab" data-tab="sales">売上</button>
       <button class="tab" data-tab="settings">設定</button>
     </nav>
   </div>
@@ -113,9 +132,9 @@ details.box[open] > summary { margin-bottom: 14px; padding-bottom: 10px; border-
   <div id="view"><div class="loading"><span class="spin"></span>読み込んでいます</div></div>
 </main>
 
-<script src="js/config.js?v=202612041631"></script>
-<script src="js/api.js?v=202612041631"></script>
-<script src="js/push.js?v=202612041631"></script>
-<script src="js/admin.js?v=202612041631"></script>
+<script src="js/config.js?v=202612041703"></script>
+<script src="js/api.js?v=202612041703"></script>
+<script src="js/push.js?v=202612041703"></script>
+<script src="js/admin.js?v=202612041703"></script>
 </body>
 </html>

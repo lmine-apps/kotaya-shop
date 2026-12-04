@@ -63,8 +63,12 @@
     }
     var p0 = product(S.picked);
     if (!p0 || p0.status !== 'open') S.picked = '';
+    var shop = S.data.shop || {};
     view.innerHTML =
-      '<p class="head__lead center"><span class="nb">ご注文のメニューを選んで、</span><span class="nb">お届け先をご入力ください。</span></p>' +
+      noticeBox() +
+      (shop.paused ? '<div class="card center">' + CHARA('chara--sm') + '<p class="card__title">ただいま受付をお休みしています</p>' +
+        '<p class="small center">' + lines(shop.pause_text) + '</p></div>'
+        : '<p class="head__lead center"><span class="nb">ご注文のメニューを選んで、</span><span class="nb">お届け先をご入力ください。</span></p>') +
       '<p class="small">※' + esc(CONFIG.TEXT.one_per_order) + '</p>' +
       ordersLink() +
       '<section class="card"><p class="card__title"><span class="nb">ご注文のメニューを、</span><span class="nb">ひとつお選びください。</span></p>' +
@@ -82,6 +86,19 @@
         next();
       }, CONFIG.POLL_INTERVAL * (0.75 + Math.random() * 0.5));
     })();
+  }
+
+  /** お知らせ欄（管理アプリでオンにしたとき） */
+  function noticeBox() {
+    var t = S.data && S.data.shop && S.data.shop.notice;
+    return t ? '<div class="notice shop-notice"><b>📢 お知らせ</b><br>' + lines(t) + '</div>' : '';
+  }
+
+  /** 追加送料の確認が要る住所なら、その都道府県 */
+  function extraPref(address) {
+    var ps = (S.data && S.data.shop && S.data.shop.extra_prefs) || [];
+    for (var i = 0; i < ps.length; i++) if (String(address || '').trim().indexOf(ps[i]) === 0) return ps[i];
+    return '';
   }
 
   function ordersLink() {
@@ -102,6 +119,8 @@
     if (p.status === 'soldout') return '<span class="tag tag--sold">売り切れ</span>';
     if (p.status === 'before') return '<span class="tag tag--wait">受付前</span>';
     if (p.status === 'closed') return '<span class="tag tag--wait">受付終了</span>';
+    if (p.status === 'paused') return '<span class="tag tag--wait">受付休止中</span>';
+    if (p.status === 'limit') return '<span class="tag tag--wait">ご購入済み</span>';
     if (p.remain == null) return '';
     if (p.remain <= 5) return '<span class="tag tag--few">残り <span class="num">' + p.remain + '</span></span>';
     return '<span class="tag tag--left">残り <span class="num">' + p.remain + '</span></span>';
@@ -115,6 +134,9 @@
       var off = p.status !== 'open', on = p.id === S.picked;
       var sub = lines(p.sub);
       if (p.status === 'before') sub += '<br>' + esc(p.open_label) + ' から受付';
+      if (p.status === 'limit') sub += '<br>お一人さま' + p.limit + '個までの商品です。ご購入ありがとうございます。';
+      else if (p.limit) sub += '<br><span class="pick__note">お一人さま ' + p.limit + '個まで</span>';
+      if (p.ship_note && p.status !== 'soldout') sub += '<br><span class="pick__note">🚚 ' + esc(p.ship_note) + '</span>';
       return '<button type="button" class="pick' + (on ? ' is-on' : '') + (off ? ' is-off' : '') + '" data-id="' + esc(p.id) + '"' +
         (off ? ' disabled' : '') + ' aria-pressed="' + on + '">' +
         '<span class="pick__dot"></span>' +
@@ -156,8 +178,11 @@
       box.innerHTML = '<p class="small center" style="margin-top:20px">メニューを選ぶと、お届け先の入力欄が表示されます。</p>';
       return;
     }
+    var shop = S.data.shop || {};
+    if (shop.allow_bank === false && S.form.pay === 'bank') S.form.pay = '';
+    if (shop.allow_bank === false && !S.form.pay) S.form.pay = 'card';
     box.innerHTML =
-      '<section class="card"><p class="card__title">お届け先とお支払い方法をご入力ください。</p>' +
+      '<section class="card"><p class="card__title">' + (shop.gift_on ? 'ご注文者・お届け先とお支払い方法をご入力ください。' : 'お届け先とお支払い方法をご入力ください。') + '</p>' +
       '<p class="small" style="margin:0 0 18px">選んだメニュー：<b>' + esc(p.name) + '</b>（' + yen(p.price) + '）</p>' +
       (S.data.last ? '<p class="small" style="margin:0 0 18px">前回のお届け先を入れてあります。変わった場合は、書き直してください。</p>' : '') +
       '<form id="form" novalidate>' +
@@ -167,10 +192,27 @@
       field('email', 'メールアドレス', 'type="email" inputmode="email" autocomplete="email"') +
       field('tel', '電話番号（ハイフンなし）', 'type="tel" inputmode="numeric" autocomplete="tel"') +
       field('zip', '郵便番号（ハイフンなし）', 'inputmode="numeric" autocomplete="postal-code" maxlength="8"') +
-      '<div class="field"><label class="field__label" for="f-address">お届け先のご住所<span class="req">必須</span></label>' +
+      '<div class="field"><label class="field__label" for="f-address">' + (shop.gift_on ? 'ご住所' : 'お届け先のご住所') + '<span class="req">必須</span></label>' +
       '<textarea class="input" id="f-address" name="address" autocomplete="street-address">' + esc(S.form.address || '') + '</textarea>' +
       '<p class="field__hint">都道府県から、建物名・部屋番号までご入力ください。</p><p class="err" data-err="address" hidden></p></div>' +
-      radios('pay', 'お支払い方法', [['card', 'クレジットカード'], ['bank', '銀行振込']]) +
+      (shop.gift_on
+        ? '<div class="field"><label class="check"><input type="checkbox" name="gift"' + (S.form.gift ? ' checked' : '') + '><span>ご注文者とは<b>別の住所へ送る</b>（贈りものなど）</span></label></div>' +
+          '<div class="giftbox" id="giftbox"' + (S.form.gift ? '' : ' hidden') + '><p class="giftbox__title">🎁 お届け先</p>' +
+          field('g_name', 'お届け先のお名前', 'autocomplete="off"') +
+          field('g_zip', 'お届け先の郵便番号（ハイフンなし）', 'inputmode="numeric" autocomplete="off" maxlength="8"') +
+          '<div class="field"><label class="field__label" for="f-g_address">お届け先のご住所<span class="req">必須</span></label>' +
+          '<textarea class="input" id="f-g_address" name="g_address" autocomplete="off">' + esc(S.form.g_address || '') + '</textarea>' +
+          '<p class="err" data-err="g_address" hidden></p></div>' +
+          '<div class="field"><label class="field__label" for="f-g_tel">お届け先の電話番号（ハイフンなし・わかれば）</label>' +
+          '<input class="input" id="f-g_tel" name="g_tel" type="tel" inputmode="numeric" autocomplete="off" value="' + esc(S.form.g_tel || '') + '">' +
+          '<p class="err" data-err="g_tel" hidden></p></div></div>'
+        : '') +
+      radios('pay', 'お支払い方法', shop.allow_bank === false ? [['card', 'クレジットカード']] : [['card', 'クレジットカード'], ['bank', '銀行振込']]) +
+      (shop.note_on
+        ? '<div class="field"><label class="field__label" for="f-note">備考（任意）</label>' +
+          '<textarea class="input" id="f-note" name="note" maxlength="300" rows="3" placeholder="例）平日の昼間は不在がちです／玄関前に置いてください">' + esc(S.form.note || '') + '</textarea>' +
+          '<p class="field__hint">お届けについてのご希望などがあれば、ご記入ください。</p></div>'
+        : '') +
       '<div class="field"><span class="field__label">ご確認ください<span class="req">必須</span></span><div class="agree">' +
       CONFIG.TEXT.agree_lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div>' +
       '<label class="check"><input type="checkbox" name="agree"><span>上記の内容を確認し、同意します。</span></label>' +
@@ -178,7 +220,11 @@
       '<div class="btns"><button type="submit" class="btn">内容の確認に進む</button></div>' +
       '</form></section>';
     $('#form').onsubmit = function (e) { e.preventDefault(); keep(); if (check()) showConfirm(); };
-    bindZip();
+    bindZip('zip', 'address');
+    if (shop.gift_on) {
+      bindZip('g_zip', 'g_address');
+      $('#form').elements.gift.onchange = function () { $('#giftbox').hidden = !this.checked; };
+    }
   }
 
   /* ---------------- 郵便番号 → 住所の前半を入れる ----------------
@@ -187,7 +233,7 @@
   var PREFS = ['', '北海道', '青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県', '茨城県', '栃木県', '群馬県', '埼玉県', '千葉県', '東京都', '神奈川県',
     '新潟県', '富山県', '石川県', '福井県', '山梨県', '長野県', '岐阜県', '静岡県', '愛知県', '三重県', '滋賀県', '京都府', '大阪府', '兵庫県', '奈良県', '和歌山県',
     '鳥取県', '島根県', '岡山県', '広島県', '山口県', '徳島県', '香川県', '愛媛県', '高知県', '福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県'];
-  var ZIPS = {}, zipWait = {}, zipAuto = '';
+  var ZIPS = {}, zipWait = {};
   window.$yubin = function (data) {
     var k = Object.keys(data || {})[0]; if (!k) return;
     var pre = k.slice(0, 3); ZIPS[pre] = data;
@@ -208,9 +254,10 @@
       document.head.appendChild(s);
     });
   }
-  function bindZip() {
-    var f = $('#form'), z = f && f.elements.zip, ad = f && f.elements.address;
+  function bindZip(zn, an) {
+    var f = $('#form'), z = f && f.elements[zn], ad = f && f.elements[an];
     if (!z || !ad) return;
+    var zipAuto = '', useId = 'zip-use-' + zn;
     var hint = document.createElement('p');
     hint.className = 'field__hint'; hint.hidden = true;
     z.parentNode.appendChild(hint);
@@ -235,9 +282,9 @@
           try { ad.focus(); ad.setSelectionRange(ad.value.length, ad.value.length); } catch (e) {}
         } else if (cur.indexOf(auto) !== 0) {
           // すでに別の住所が入っている（前回のお届け先など）→ 勝手に消さず、ボタンで選んでもらう
-          hint.innerHTML = '郵便番号の住所：' + esc(auto) + ' <button type="button" class="textlink" id="zip-use">こちらに入れかえる</button>';
+          hint.innerHTML = '郵便番号の住所：' + esc(auto) + ' <button type="button" class="textlink" id="' + useId + '">こちらに入れかえる</button>';
           hint.hidden = false;
-          $('#zip-use').onclick = function () {
+          $('#' + useId).onclick = function () {
             ad.value = auto; zipAuto = auto; hint.textContent = '入れかえました。続けて番地・建物名をご入力ください。';
             try { ad.focus(); ad.setSelectionRange(ad.value.length, ad.value.length); } catch (e) {}
           };
@@ -251,11 +298,16 @@
   /* 入力の途中経過を覚えておく */
   function keep() {
     var f = $('#form'); if (!f) return;
-    ['name', 'kana', 'email', 'tel', 'zip', 'address'].forEach(function (k) { S.form[k] = (f.elements[k].value || '').trim(); });
+    ['name', 'kana', 'email', 'tel', 'zip', 'address', 'note', 'g_name', 'g_zip', 'g_address', 'g_tel'].forEach(function (k) {
+      if (f.elements[k]) S.form[k] = (f.elements[k].value || '').trim();
+    });
+    S.form.gift = !!(f.elements.gift && f.elements.gift.checked);
     // 全角の数字（０９０…）で入れても通るように、半角に直してから数字だけにする
-    var half = function (s) { return s.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }); };
+    var half = function (s) { return String(s || '').replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }); };
     S.form.tel = half(S.form.tel).replace(/[^\d]/g, '');
     S.form.zip = half(S.form.zip).replace(/[^\d]/g, '');
+    S.form.g_tel = half(S.form.g_tel).replace(/[^\d]/g, '');
+    S.form.g_zip = half(S.form.g_zip).replace(/[^\d]/g, '');
     S.form.pay = (f.elements.pay && f.elements.pay.value) || '';
     S.form.rice = (f.elements.rice && f.elements.rice.value) || '';
     S.form.agree = f.elements.agree.checked;
@@ -270,6 +322,12 @@
     if (!/^0\d{9,10}$/.test(F.tel)) bad.tel = '電話番号を、ハイフンなしの数字でご入力ください。';
     if (!/^\d{7}$/.test(F.zip)) bad.zip = '郵便番号を、7けたの数字でご入力ください。';
     if (F.address.length < 6) bad.address = 'ご住所をご入力ください。';
+    if (F.gift) {
+      if (!F.g_name) bad.g_name = 'お届け先のお名前をご入力ください。';
+      if (!/^\d{7}$/.test(F.g_zip)) bad.g_zip = 'お届け先の郵便番号を、7けたの数字でご入力ください。';
+      if ((F.g_address || '').length < 6) bad.g_address = 'お届け先のご住所をご入力ください。';
+      if (F.g_tel && !/^0\d{9,10}$/.test(F.g_tel)) bad.g_tel = '電話番号を、ハイフンなしの数字でご入力ください。';
+    }
     if (!F.pay) bad.pay = 'お支払い方法をお選びください。';
     if (!F.agree) bad.agree = '内容をご確認のうえ、チェックを入れてください。';
     var first = null;
@@ -295,9 +353,17 @@
       (p.rice ? row('お米の種類', esc(F.rice)) : '') +
       row('お名前', esc(F.name) + '（' + esc(F.kana) + '）') +
       row('メール', esc(F.email)) + row('電話番号', esc(F.tel)) +
-      row('お届け先', '〒' + esc(F.zip) + '<br>' + esc(F.address)) +
+      (F.gift
+        ? row('ご注文者の住所', '〒' + esc(F.zip) + '<br>' + esc(F.address)) +
+          row('お届け先', '🎁 ' + esc(F.g_name) + ' 様<br>〒' + esc(F.g_zip) + '<br>' + esc(F.g_address) + (F.g_tel ? '<br>電話 ' + esc(F.g_tel) : ''))
+        : row('お届け先', '〒' + esc(F.zip) + '<br>' + esc(F.address))) +
       row('お支払い', F.pay === 'card' ? 'クレジットカード' : '銀行振込') +
-      '</dl><div class="total"><span>お支払い金額<br><small>' + esc(CONFIG.TEXT.price_note) + '</small></span><b>' + yen(p.price) + '</b></div>' +
+      (F.note ? row('備考', lines(F.note)) : '') +
+      '</dl>' +
+      (extraPref(F.gift ? F.g_address : F.address)
+        ? '<div class="notice" style="margin:14px 0 0">' + esc(extraPref(F.gift ? F.g_address : F.address)) +
+          'へのお届けは、<b>追加の送料</b>がかかる場合があります。発送の前に、こちらからご連絡いたします。</div>' : '') +
+      '<div class="total"><span>お支払い金額<br><small>' + esc(CONFIG.TEXT.price_note) + '</small></span><b>' + yen(p.price) + '</b></div>' +
       '<p class="err" id="hold-err" hidden></p>' +
       '<div class="btns"><button type="button" class="btn" id="go">この内容で注文する</button>' +
       '<button type="button" class="btn btn--ghost" id="back">入力に戻る</button></div></section>';
@@ -319,11 +385,14 @@
     var msg = {
       soldout: '申し訳ありません。ちょうど売り切れとなりました。',
       closed: '受付は終了しました。', before: 'まだ受付が始まっていません。',
+      paused: 'ただいま、ご注文の受付をお休みしています。',
+      limit: 'この商品は、お一人さまの購入上限に達しています。',
+      no_bank: 'ただいま銀行振込は受け付けていません。入力に戻って、クレジットカードをお選びください。',
       missing: '入力に足りないところがあります。入力に戻ってご確認ください。'
     }[code] || '送信できませんでした。電波のよいところで、もう一度お試しください。';
     var e = $('#hold-err'); e.hidden = false; e.textContent = msg;
     btn.disabled = false; btn.textContent = 'この内容で注文する';
-    if (code === 'soldout' || code === 'closed') {
+    if (code === 'soldout' || code === 'closed' || code === 'paused' || code === 'limit') {
       btn.hidden = true;
       A.api('state', { uid: S.uid }).then(function (r) { if (r.ok) S.data = r; });
     }
@@ -492,7 +561,7 @@
       head = '<div class="notice center">' + CHARA('') + '<strong>ご注文ありがとうございます。</strong><br>お支払いを確認しました。</div>';
     }
     var canBuy = (S.data.products || []).some(function (p) { return p.status === 'open'; });
-    view.innerHTML = head + orders.map(orderCard).join('') +
+    view.innerHTML = head + noticeBox() + orders.map(orderCard).join('') +
       (canBuy
         ? '<section class="card card--note center"><p class="card__title" style="margin-bottom:6px">もうひとつ、いかがですか？</p>' +
           '<p class="small center" style="margin:0">1回のご注文は1メニュー1個です。<br>追加のご注文は、こちらからどうぞ。</p>' +
@@ -536,7 +605,10 @@
       row('ご注文日', A.fmtDate(o.ordered_at)) +
       row('金額', yen(o.price) + '<span style="font-weight:500;font-size:13px">（' + esc(CONFIG.TEXT.price_note) + '）</span>') +
       row('お支払い', o.pay === 'card' ? 'クレジットカード' : '銀行振込') +
-      (o.name ? row('お届け先', esc(o.name) + ' 様<br>〒' + esc(o.zip) + '<br>' + esc(o.address)) : '');
+      (o.gift
+        ? row('お届け先', '🎁 ' + esc(o.gift.name) + ' 様<br>〒' + esc(o.gift.zip) + '<br>' + esc(o.gift.address)) + row('ご注文者', esc(o.name) + ' 様')
+        : (o.name ? row('お届け先', esc(o.name) + ' 様<br>〒' + esc(o.zip) + '<br>' + esc(o.address)) : '')) +
+      (o.note ? row('備考', lines(o.note)) : '');
     if (o.status === 'shipped') {
       h += row('発送日', A.fmtDate(o.shipped_at));
       if (o.tracking) h += row('お問い合わせ番号', '<span class="num">' + esc(o.tracking) + '</span>');
@@ -559,7 +631,7 @@
           '<div class="btns"><button type="button" class="btn btn--sm" data-go="' + esc(o.id) + '">振込完了を連絡する</button></div>';
       }
     }
-    if (o.status === 'paid') h += '<p class="small">年内に順次発送します。発送しましたら、この画面の表示が「発送しました」に変わります。</p>';
+    if (o.status === 'paid') h += '<p class="small">' + esc(o.ship_note || '年内に順次発送します。') + '発送しましたら、この画面の表示が「発送しました」に変わります。</p>';
     return h + '</section>';
   }
 })();

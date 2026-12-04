@@ -35,7 +35,7 @@
 
   function showLogin(msg) {
     S.d = null; $('#me').textContent = '';
-    $('.tabs').hidden = true; $('#testbar').hidden = true; $('#links').hidden = true;
+    $('.tabs').hidden = true; $('#testbar').hidden = true; $('#pausebar').hidden = true; $('#links').hidden = true;
     view.innerHTML =
       '<div class="box" style="max-width:420px;margin:28px auto 0"><img class="chara chara--sm" src="assets/chara.webp" alt="" width="360" height="336">' +
       '<p class="sec center" style="margin-top:0">ログイン</p>' +
@@ -130,6 +130,7 @@
       S.d = r; $('#me').textContent = r.me + ' で操作中';
       $('.tabs').hidden = false;
       $('#testbar').hidden = !r.settings.test_open;
+      $('#pausebar').hidden = !r.settings.pause;
       var lk = $('#links');
       var now = new Date(), hm = now.getHours() + ':' + ('0' + now.getMinutes()).slice(-2);
       lk.innerHTML = '<button type="button" class="reload" id="reload">🔄 最新にする<span>' + hm + ' 時点</span></button>' +
@@ -165,7 +166,7 @@
 
   function draw() {
     if (!S.d) return;
-    ({ orders: drawOrders, products: drawProducts, settings: drawSettings })[S.tab]();
+    ({ orders: drawOrders, products: drawProducts, sales: drawSales, settings: drawSettings })[S.tab]();
   }
 
   /* ---------------- ご注文 ---------------- */
@@ -208,10 +209,19 @@
         return '<button class="chip' + (S.filter === c[0] ? ' is-on' : '') + '" data-f="' + c[0] + '">' + c[1] + '<span class="num">' + n + '</span></button>';
       }).join('') + '</div>' +
       '<div class="field"><input class="input" id="q" placeholder="お名前・電話・注文番号でさがす" value="' + esc(S.q) + '"></div>' +
+      (S.filter === 'paid' && list.length
+        ? '<div class="tools"><button class="btn btn--sm btn--ghost" id="csv-sjis">📦 送り状用CSV（送り状ソフト用）</button>' +
+          '<button class="btn btn--sm btn--ghost" id="csv-utf8">📄 一覧CSV（Excel用）</button></div>' +
+          '<p class="help" style="margin:-4px 0 12px">チェックを付けた注文だけ、付けていなければ「発送待ち」ぜんぶを出します。ヤマト（B2クラウド）・ゆうパック（ゆうプリR）などに読み込めます。</p>'
+        : '') +
       '<div id="list">' + (list.length ? list.map(function (o) { return orderCard(o, same); }).join('')
-        : '<div class="box center" style="color:var(--brown-sub)"><img class="chara chara--sm" src="assets/chara.webp" alt="" width="360" height="336">あてはまるご注文はありません</div>') + '</div>';
+        : '<div class="box center" style="color:var(--brown-sub)"><img class="chara chara--sm" src="assets/chara.webp" alt="" width="360" height="336">あてはまるご注文はありません</div>') + '</div>' +
+      (S.filter === 'paid' && list.length
+        ? '<div class="bulk"><label><input type="checkbox" id="selall">ぜんぶ選ぶ</label>' +
+          '<button class="btn btn--sm" id="shipmany" disabled>選んだ 0 件を発送済みにする</button></div>' : '');
 
-    $all('.chip').forEach(function (c) { c.onclick = function () { S.filter = c.getAttribute('data-f'); drawOrders(); }; });
+    $all('.chip').forEach(function (c) { c.onclick = function () { S.filter = c.getAttribute('data-f'); S.sel = {}; drawOrders(); }; });
+    if ($('#selall')) bindBulk(list);
     var qi = $('#q');
     qi.oninput = function () {
       S.q = qi.value; var pos = qi.selectionStart;
@@ -220,12 +230,89 @@
     $all('[data-act]').forEach(function (b) { b.onclick = function () { doAct(b.getAttribute('data-act'), b.getAttribute('data-id')); }; });
   }
 
+  /* ---- まとめて発送済み・送り状のCSV ---- */
+  function bindBulk(list) {
+    S.sel = S.sel || {};
+    var boxes = $all('[data-sel]'), all = $('#selall'), go = $('#shipmany');
+    function sync() {
+      var n = Object.keys(S.sel).filter(function (k) { return S.sel[k]; }).length;
+      go.disabled = !n; go.textContent = '選んだ ' + n + ' 件を発送済みにする';
+      all.checked = n > 0 && n === boxes.length;
+    }
+    boxes.forEach(function (b) {
+      b.checked = !!S.sel[b.getAttribute('data-sel')];
+      b.onchange = function () { S.sel[b.getAttribute('data-sel')] = b.checked; sync(); };
+    });
+    all.onchange = function () { boxes.forEach(function (b) { b.checked = all.checked; S.sel[b.getAttribute('data-sel')] = all.checked; }); sync(); };
+    go.onclick = function () {
+      var ids = Object.keys(S.sel).filter(function (k) { return S.sel[k]; });
+      if (!ids.length) return;
+      A.ask({ title: ids.length + ' 件を発送済みにしますか？', body: 'それぞれのお客様のLINEに、発送のお知らせが届きます（設定してあるとき）。お問い合わせ番号を入れたい注文は、1件ずつ「発送済みにする」を使ってください。', yes: '発送済みにする' })
+        .then(function (y) {
+          if (!y) return;
+          act('admin_ship_many', { order_ids: ids }, function (r) {
+            S.sel = {};
+            return r.done + ' 件を発送済みにしました' + (r.line_ng ? '（LINEが送れなかった注文が ' + r.line_ng + ' 件あります）' : '');
+          });
+        });
+    };
+    sync();
+    $('#csv-sjis').onclick = function () { shipCsv(list, true); };
+    $('#csv-utf8').onclick = function () { shipCsv(list, false); };
+  }
+
+  function zipH(z) { z = String(z || '').replace(/[^\d]/g, ''); return z.length === 7 ? z.slice(0, 3) + '-' + z.slice(3) : z; }
+  function csvLine(a) { return a.map(function (v) { v = String(v == null ? '' : v).replace(/\r?\n/g, ' '); return /[",]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }
+
+  function shipCsv(list, sjis) {
+    var picked = list.filter(function (o) { return S.sel && S.sel[o.id]; });
+    var rows = (picked.length ? picked : list).filter(function (o) { return o.status === 'paid'; });
+    if (!rows.length) return A.toast('出す注文がありません');
+    var s = S.d.settings;
+    var head = ['注文番号', 'お届け先郵便番号', 'お届け先住所', 'お届け先お名前', 'お届け先電話番号', 'ご依頼主郵便番号', 'ご依頼主住所', 'ご依頼主お名前', 'ご依頼主電話番号',
+                '品名', '記事', 'ご注文者', 'お支払い', '金額', '注意'];
+    var lines = [csvLine(head)].concat(rows.map(function (o) {
+      var g = o.gift, to = g || { name: o.name, zip: o.zip, address: o.address, tel: o.tel };
+      var memo = (g ? 'ご注文者 ' + o.name + ' 様より。' : '') + (o.note || '');
+      return csvLine([o.id, zipH(to.zip), to.address, to.name, to.tel || o.tel, zipH(s.sender_zip), s.sender_address, s.sender_name, s.sender_tel,
+        o.product_name + (o.rice ? '（' + o.rice + '）' : ''), memo, o.name, o.pay === 'card' ? 'カード' : '銀行振込', o.price, o.warn || '']);
+    }));
+    var name = 'こた家_送り状_' + new Date().toISOString().slice(0, 10) + '.csv';
+    download(name, lines.join('\r\n') + '\r\n', sjis);
+  }
+
+  /* CSVを保存する。送り状ソフトの多くは Shift_JIS なので、そちら用は文字コードを変えて出す */
+  function download(name, text, sjis) {
+    function save(blob) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+      A.toast('CSVを保存しました');
+    }
+    if (!sjis) return save(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }));
+    loadEncoding().then(function () {
+      var codes = Encoding.convert(Encoding.stringToCode(text), { to: 'SJIS', from: 'UNICODE' });
+      save(new Blob([new Uint8Array(codes)], { type: 'text/csv;charset=shift_jis' }));
+    }).catch(function () { A.toast('文字コードの変換に失敗しました。Excel用で出してください'); });
+  }
+  var encP = null;
+  function loadEncoding() {
+    if (window.Encoding) return Promise.resolve();
+    return encP || (encP = new Promise(function (ok, ng) {
+      var s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/encoding-japanese@2.0.0/encoding.min.js';
+      s.onload = ok; s.onerror = function () { encP = null; ng(); };
+      document.head.appendChild(s);
+    }));
+  }
+
   function tile(v, label, hot) { return '<div class="tile' + (hot ? ' is-hot' : '') + '"><b>' + v + '</b><span>' + label + '</span></div>'; }
 
   function stockRow(p) {
     var cap = (p.cap === '' || p.cap == null) ? null : Number(p.cap);
     var pct = cap ? Math.min(100, Math.round(p.sold / cap * 100)) : 0;
-    var tag = { before: '受付前', closed: '受付終了', soldout: '売り切れ', open: '販売中' }[p.status];
+    var tag = { before: '受付前', closed: '受付終了', soldout: '売り切れ', open: '販売中', paused: '受付停止中' }[p.status];
     if (!p.published) tag = '非公開';
     return '<div class="stock"><span class="stock__name">' + esc(p.name) +
       ' <span class="badge badge--' + (p.status === 'open' && p.published ? 'paid' : 'off') + '">' + tag + '</span></span>' +
@@ -237,7 +324,9 @@
     var L = ST[o.status] || ['', 'off'];
     if (o.status === 'bank_wait' && o.bank_kana) L = ['振込完了の連絡あり', 'paid'];
     var k = o.uid + '|' + o.zip + '|' + o.address;
-    var h = '<div class="box"><div class="ord__top"><span class="badge badge--' + L[1] + '">' + L[0] + '</span>' +
+    var h = '<div class="box">' +
+      (o.status === 'paid' && S.filter === 'paid' ? '<label class="pick-ord"><input type="checkbox" data-sel="' + esc(o.id) + '">選ぶ（まとめて発送・CSV）</label>' : '') +
+      '<div class="ord__top"><span class="badge badge--' + L[1] + '">' + L[0] + '</span>' +
       (o.status === 'paid' && same[k] > 1 ? '<span class="badge badge--wait">同じお届け先に ' + same[k] + ' 件（まとめて発送できます）</span>' : '') +
       '<span class="ord__id">' + esc(o.id) + '　' + A.fmtDate(o.ordered_at, true) + '</span></div>' +
       '<p class="ord__name">' + esc(o.name) + ' 様 <small style="font-weight:500">（' + esc(o.kana) + '）</small></p>' +
@@ -247,7 +336,10 @@
       'お支払い：' + (o.pay === 'card' ? 'クレジットカード' : '銀行振込' + (o.bank_kana
         ? '（振込完了の連絡あり：' + (o.bank_date ? A.fmtDate(o.bank_date + 'T00:00') + '・' : '') + esc(o.bank_kana) + ' 名義）'
         : (o.status === 'bank_wait' ? '（振込完了の連絡はまだ。通帳で入金が確かめられれば、連絡がなくても「入金を確認した」を押せます）' : ''))) +
-      (o.status === 'shipped' ? '<br>発送日 ' + A.fmtDate(o.shipped_at) + (o.tracking ? '　お問い合わせ番号 ' + esc(o.tracking) : '') : '') + '</p>';
+      (o.status === 'shipped' ? '<br>発送日 ' + A.fmtDate(o.shipped_at) + (o.tracking ? '　お問い合わせ番号 ' + esc(o.tracking) : '') : '') + '</p>' +
+      (o.gift ? '<div class="ord__gift">🎁 <b>別の住所へ送る</b>：' + esc(o.gift.name) + ' 様　〒' + esc(zipH(o.gift.zip)) + '　' + esc(o.gift.address) +
+        (o.gift.tel ? '　電話 ' + esc(o.gift.tel) : '') + '<br><small>上はご注文者の情報です。送り状は、こちらの住所あてに。</small></div>' : '') +
+      (o.note ? '<div class="ord__note"><b>備考：</b>' + esc(o.note) + '</div>' : '');
     var b = '';
     if (o.status === 'bank_wait') b += btn('bank_ok', o.id, '入金を確認した', '');
     if (o.status === 'paid') b += btn('ship', o.id, '発送済みにする', '');
@@ -318,9 +410,18 @@
       '<input class="input" data-k="img_src" inputmode="url" placeholder="https://drive.google.com/file/d/…/view?usp=sharing" value="' + esc(p.img_src || '') + '">' +
       '<p class="help">Googleドライブの共有リンクをそのまま貼れます（共有を「リンクを知っている全員」にしてください）。入れると、お客様のメニューに画像が出ます。空なら画像なし。</p>' +
       '<div data-imgprev style="margin-top:6px"></div></div>' +
+      '<div class="grid2">' +
+      inp(p, 'ship_note', '発送の目安（任意）', 'maxlength="80" placeholder="' + esc(S.d.settings.ship_note_default || '年内に順次発送します。') + '"',
+        'お客様のメニューと「ご注文の確認」に出ます。空なら、設定の「発送の目安（決まった文）」が出ます。') +
+      inp(p, 'limit', 'お一人さまの購入上限（任意）', 'type="number" inputmode="numeric" min="1" placeholder="上限なし"',
+        'この販売期間に、お一人さまが買える数です。空なら上限なし。') +
+      '</div>' +
       '<label class="sw"><input type="checkbox" data-k="rice"' + (p.rice ? ' checked' : '') + '>お米の種類（玄米・白米）を選んでもらう</label>' +
       '<label class="sw" style="margin-top:8px"><input type="checkbox" data-k="published"' + (p.published ? ' checked' : '') + '>お客様の画面に出す（公開）</label>' +
-      '<div class="btns" style="margin-top:16px"><button class="btn btn--sm" data-save>この内容で保存する</button></div></details>';
+      '<div class="btns" style="margin-top:16px"><button class="btn btn--sm" data-save>この内容で保存する</button></div>' +
+      (isNew ? '' : '<div class="pmove"><button class="btn btn--sm btn--ghost" data-move="-1">↑ 上へ</button><button class="btn btn--sm btn--ghost" data-move="1">↓ 下へ</button>' +
+        '<button class="btn btn--sm btn--ghost" data-copy>📋 この商品を複製</button></div>') +
+      '</details>';
   }
 
   /* 販売期間：4つの選び方 ＋ カレンダー（日時）。空の欄は「期限なし」としてGASに渡ります */
@@ -396,11 +497,32 @@
       '<p class="help" style="margin:0 0 12px">商品名を押すと、中身を変えられます。販売が終わった商品も消さずに残しておくと、過去のご注文と結びついたままになります。</p>' +
       S.d.products.map(function (p) { return productBox(p, false); }).join('') +
       '<div id="newbox"></div><div class="btns"><button class="btn btn--ghost" id="add">＋ 新しい商品を足す</button></div>';
-    $('#add').onclick = function () {
-      $('#newbox').innerHTML = productBox({ published: false, packs: 0 }, true);
-      bindSave(); bindPeriods(); this.hidden = true;
-    };
+    $('#add').onclick = function () { openNew({ published: false, packs: 0 }, '新しい商品'); };
+    $all('[data-move]').forEach(function (b) {
+      b.onclick = function () {
+        var id = b.closest('details').getAttribute('data-pid');
+        act('admin_product_move', { id: id, dir: Number(b.getAttribute('data-move')) }, function (r) { return r.moved ? '並び順を変えました' : 'これ以上は動かせません'; });
+      };
+    });
+    $all('[data-copy]').forEach(function (b) {
+      b.onclick = function () {
+        var id = b.closest('details').getAttribute('data-pid');
+        var p = S.d.products.filter(function (x) { return x.id === id; })[0];
+        // 中身はそのまま、ID・販売期間・公開は空にして「新しい商品」として開く（保存して初めてできます）
+        var c = Object.assign({}, p, { id: '', name: p.name + '（コピー）', open_at: '', close_at: '', published: false });
+        openNew(c, '「' + p.name + '」の複製');
+      };
+    });
     bindSave(); bindPeriods();
+  }
+
+  function openNew(p, title) {
+    $('#newbox').innerHTML = productBox(p, true);
+    var sm = $('#newbox summary span'); if (sm) sm.textContent = title + '（まだ保存していません）';
+    $('#add').hidden = true;
+    bindSave(); bindPeriods();
+    $('#newbox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    A.toast(title.indexOf('複製') > -1 ? '複製しました。販売期間などを直して保存してください' : '新しい商品の欄を出しました');
   }
 
   function bindSave() {
@@ -421,10 +543,67 @@
     });
   }
 
+  /* ---------------- 売上のまとめ ---------------- */
+
+  function drawSales() {
+    var os = S.d.orders;
+    var months = {};
+    os.forEach(function (o) { if (o.ordered_at) months[o.ordered_at.slice(0, 7)] = 1; });
+    var mlist = Object.keys(months).sort().reverse();
+    var m = S.month || 'all';
+    if (m !== 'all' && !months[m]) m = 'all';
+    var inRange = os.filter(function (o) { return m === 'all' || (o.ordered_at || '').slice(0, 7) === m; });
+    var sold = inRange.filter(function (o) { return o.status === 'paid' || o.status === 'shipped'; });
+    var waiting = inRange.filter(function (o) { return o.status === 'bank_wait'; });
+    function sum(a) { return a.reduce(function (s, o) { return s + Number(o.price || 0); }, 0); }
+
+    var byP = {};
+    sold.forEach(function (o) { var k = o.product_name || o.product; (byP[k] = byP[k] || []).push(o); });
+    var pRows = Object.keys(byP).sort(function (a, b) { return sum(byP[b]) - sum(byP[a]); }).map(function (k) {
+      return '<tr><td>' + esc(k) + '</td><td class="n">' + byP[k].length + ' 件</td><td class="n">' + yen(sum(byP[k])) + '</td></tr>';
+    }).join('');
+    var card = sold.filter(function (o) { return o.pay === 'card'; }), bank = sold.filter(function (o) { return o.pay === 'bank'; });
+    var mLabel = function (k) { return k === 'all' ? 'すべての期間' : Number(k.slice(0, 4)) + '年' + Number(k.slice(5, 7)) + '月'; };
+
+    view.innerHTML =
+      '<p class="sec">売上のまとめ</p>' +
+      '<div class="chips">' + ['all'].concat(mlist).map(function (k) {
+        return '<button class="chip' + (m === k ? ' is-on' : '') + '" data-m="' + k + '">' + mLabel(k) + '</button>';
+      }).join('') + '</div>' +
+      '<div class="tiles">' + tile(sold.length + '件', '売れた数（支払い済み）', false) + tile(yen(sum(sold)), '売上（支払い済み）', false) +
+      tile(waiting.length + '件', '入金待ち', waiting.length > 0) + tile(yen(sum(waiting)), '入金待ちの金額', false) + '</div>' +
+      '<p class="sec">商品ごと（' + esc(mLabel(m)) + '）</p><div class="box">' +
+      (pRows ? '<table class="stbl"><tr><th>商品</th><th class="n">件数</th><th class="n">金額</th></tr>' + pRows +
+        '<tr class="sum"><td>合計</td><td class="n">' + sold.length + ' 件</td><td class="n">' + yen(sum(sold)) + '</td></tr></table>'
+        : '<p class="help" style="margin:0">この期間に、支払い済みのご注文はありません。</p>') + '</div>' +
+      '<p class="sec">お支払い方法ごと</p><div class="box"><table class="stbl">' +
+      '<tr><td>クレジットカード</td><td class="n">' + card.length + ' 件</td><td class="n">' + yen(sum(card)) + '</td></tr>' +
+      '<tr><td>銀行振込</td><td class="n">' + bank.length + ' 件</td><td class="n">' + yen(sum(bank)) + '</td></tr></table>' +
+      '<p class="help">金額は税込・送料込みです。カード決済の手数料・振込手数料・追加送料は引いていません。<br>月は「ご注文日」で分けています。</p></div>' +
+      '<div class="tools"><button class="btn btn--sm btn--ghost" id="sales-csv">📄 この期間の売上をCSVで出す（Excel用）</button></div>';
+
+    $all('[data-m]').forEach(function (b) { b.onclick = function () { S.month = b.getAttribute('data-m'); drawSales(); }; });
+    $('#sales-csv').onclick = function () {
+      if (!sold.length) return A.toast('この期間に、支払い済みのご注文はありません');
+      var head = ['注文番号', 'ご注文日', 'お支払い日', '発送日', '商品', 'お米', '金額', 'お支払い方法', '状態', 'お名前', 'お届け先の都道府県'];
+      var lines = [csvLine(head)].concat(sold.map(function (o) {
+        var ad = (o.gift ? o.gift.address : o.address) || '';
+        return csvLine([o.id, (o.ordered_at || '').replace('T', ' '), (o.paid_at || '').replace('T', ' '), (o.shipped_at || '').replace('T', ' '),
+          o.product_name, o.rice || '', o.price, o.pay === 'card' ? 'カード' : '銀行振込', o.status === 'shipped' ? '発送済み' : '発送待ち',
+          o.name, (/^(.{2,3}?[都道府県])/.exec(ad) || [])[1] || '']);
+      }));
+      download('こた家_売上_' + (m === 'all' ? 'すべて' : m) + '.csv', lines.join('\r\n') + '\r\n', false);
+    };
+  }
+
   /* ---------------- 設定 ---------------- */
 
   function opt(name, val, cur, label) {
     return '<label class="choice"><input type="radio" name="' + name + '" value="' + val + '"' + (cur === val ? ' checked' : '') + '><span>' + label + '</span></label>';
+  }
+
+  function sIn(k, label, s, attrs) {
+    return '<div class="field"><label class="field__label" for="' + k + '">' + label + '</label><input class="input" id="' + k + '" value="' + esc(s[k] == null ? '' : s[k]) + '" ' + (attrs || '') + '></div>';
   }
 
   function drawSettings() {
@@ -435,6 +614,39 @@
       (s.test_open ? '<span style="color:var(--red)">オン：販売期間の外でも、誰でも注文できます</span>' : 'オフ（ふだんはこちら）') + '</label>' +
       '<p class="help">オンにすると、販売開始の前でも注文して、決済やLINEの動きを確かめられます。オンのあいだは、お客様の画面にも赤い帯で「テスト中」と出ます。' +
       '<b>LINEでご案内を送る前に、必ずオフにしてください。</b></p></div>' +
+
+      '<p class="sec">受付の一時停止</p><div class="box"' + (s.pause ? ' style="border-color:var(--orange);background:#fff3e0"' : '') + '>' +
+      '<label class="sw"><input type="checkbox" id="pause"' + (s.pause ? ' checked' : '') + '>' +
+      (s.pause ? '<span style="color:var(--accent)">一時停止中：お客様は注文できません</span>' : '受け付けています（ふだんはこちら）') + '</label>' +
+      '<div class="field" style="margin-top:12px"><label class="field__label" for="pause_text">一時停止中にお客様の画面に出す文</label>' +
+      '<textarea class="input" id="pause_text" rows="2" maxlength="200">' + esc(s.pause_text || '') + '</textarea></div>' +
+      '<p class="help">発送が追いつかない・天候で出荷できないときなどに。販売期間や販売数はそのままで、全部の商品の受付を止めます。オン・オフはすぐに反映されます（文を変えたときは、下の「設定を保存する」も押してください）。</p></div>' +
+
+      '<p class="sec">お客様の画面</p><div class="box">' +
+      '<label class="sw"><input type="checkbox" id="notice_on"' + (s.notice_on ? ' checked' : '') + '>お知らせ欄を出す（メニューの上と「ご注文の確認」に）</label>' +
+      '<div class="field" style="margin-top:8px"><textarea class="input" id="notice_text" rows="3" maxlength="300" placeholder="例）年内のお届けは、12月20日までのご注文分です。">' + esc(s.notice_text || '') + '</textarea></div>' +
+      '<label class="sw"><input type="checkbox" id="allow_bank"' + (s.allow_bank ? ' checked' : '') + '>銀行振込を受け付ける（オフにするとカードだけ）</label>' +
+      '<label class="sw" style="margin-top:8px"><input type="checkbox" id="show_soldout"' + (s.show_soldout ? ' checked' : '') + '>売り切れの商品もメニューに出す（オフにすると隠す）</label>' +
+      '<label class="sw" style="margin-top:8px"><input type="checkbox" id="note_on"' + (s.note_on ? ' checked' : '') + '>「備考」欄を出す（配達の希望などを書いてもらう）</label>' +
+      '<label class="sw" style="margin-top:8px"><input type="checkbox" id="gift_on"' + (s.gift_on ? ' checked' : '') + '>「別の住所へ送る（贈りもの）」を出す</label>' +
+      '<div class="field" style="margin-top:14px"><label class="field__label" for="ship_note_default">発送の目安（決まった文）</label>' +
+      '<input class="input" id="ship_note_default" maxlength="80" value="' + esc(s.ship_note_default || '') + '">' +
+      '<p class="help">商品ごとに「発送の目安」を書いていないときに、お客様に出す文です。</p></div></div>' +
+
+      '<p class="sec">振込先と振込の期限</p><div class="box"><div class="grid2">' +
+      sIn('bank_bank', '銀行名', s) + sIn('bank_branch', '支店名', s) + sIn('bank_type', '口座種別（普通・当座）', s) +
+      sIn('bank_number', '口座番号', s, 'inputmode="numeric"') + sIn('bank_holder', '口座名義（カタカナ）', s) +
+      sIn('bank_days', '振込の期限（注文日から何日後の23:59まで。土日も含む）', s, 'type="number" inputmode="numeric" min="1" max="30"') +
+      '</div><p class="help">お客様の振込の画面に出ます。期限の変更は、これから入る注文から使われます（今ある注文の期限は変わりません）。</p></div>' +
+
+      '<p class="sec">発送・送り状</p><div class="box"><div class="grid2">' +
+      sIn('sender_name', 'ご依頼主のお名前', s) + sIn('sender_tel', 'ご依頼主の電話番号', s, 'inputmode="numeric"') +
+      sIn('sender_zip', 'ご依頼主の郵便番号', s, 'inputmode="numeric"') + sIn('sender_address', 'ご依頼主の住所', s) + '</div>' +
+      '<div class="field"><label class="field__label" for="extra_ship_prefs">追加送料の確認が要る都道府県（カンマ区切り）</label>' +
+      '<input class="input" id="extra_ship_prefs" value="' + esc(s.extra_ship_prefs || '') + '" placeholder="北海道,沖縄県"></div>' +
+      '<p class="help">ご依頼主は、送り状用CSVに入ります。お届け先がここに書いた都道府県のご注文には「追加送料の地域」の印がつき、お客様にも注文の前に「追加の送料がかかる場合があります」と出ます。離島は郵便番号では分からないので、住所を見て判断してください。</p></div>' +
+
+      '<div class="btns"><button class="btn btn--sm" id="save2">設定を保存する</button></div>' +
       '<p class="sec">スマホ通知（この端末）</p><div class="box" id="pushbox"></div>' +
       '<p class="sec">在庫の数え方</p><div class="box">' +
       '<div class="choices">' + opt('mode', 'menu', s.stock_mode, 'メニューごとに数える') + opt('mode', 'shared', s.stock_mode, 'パック総数を共有する') + '</div>' +
@@ -458,11 +670,30 @@
       '管理者の追加・削除は、スプレッドシートの「管理者」シートで行います（お名前とログインIDを1行ずつ）。</p></div>' +
       (A.MOCK ? '<p class="sec">デモ用</p><div class="box"><p class="help" style="margin:0 0 10px">見本のご注文と設定を、最初の状態に戻します。</p>' +
         '<button class="btn btn--sm btn--danger" id="reset">見本のデータを最初に戻す</button></div>' : '');
-    $('#save').onclick = function () {
-      act('admin_settings_save', { settings: {
+    function saveAll() {
+      var x = {
         stock_mode: $('input[name=mode]:checked').value, pool_total: $('#pool').value,
         remain_display: $('input[name=rd]:checked').value
-      } }, '設定を保存しました');
+      };
+      ['notice_on', 'allow_bank', 'show_soldout', 'note_on', 'gift_on'].forEach(function (k) { x[k] = $('#' + k).checked; });
+      ['pause_text', 'notice_text', 'ship_note_default', 'bank_bank', 'bank_branch', 'bank_type', 'bank_number', 'bank_holder', 'bank_days',
+       'sender_name', 'sender_tel', 'sender_zip', 'sender_address', 'extra_ship_prefs'].forEach(function (k) { x[k] = $('#' + k).value; });
+      if (x.notice_on && !x.notice_text.trim()) return A.toast('お知らせ欄の文を入れてください');
+      var bd = Number(x.bank_days);
+      if (!(bd >= 1 && bd <= 30)) return A.toast('振込の期限は、1〜30日で入れてください');
+      act('admin_settings_save', { settings: x }, function (r) { return '設定を保存しました'; });
+    }
+    $('#save').onclick = saveAll;
+    $('#save2').onclick = saveAll;
+    $('#pause').onchange = function () {
+      var on = this.checked, box = this;
+      A.ask(on
+        ? { title: '受付を一時停止しますか？', body: 'すべての商品で、お客様が注文できなくなります。お客様の画面には「' + esc($('#pause_text').value) + '」と出ます。', yes: '一時停止する' }
+        : { title: '受付を再開しますか？', body: '販売期間と販売数のとおりの受付に戻ります。', yes: '再開する' })
+        .then(function (y) {
+          if (!y) { box.checked = !on; return; }
+          act('admin_settings_save', { settings: { pause: on, pause_text: $('#pause_text').value } }, on ? '受付を一時停止しました' : '受付を再開しました');
+        });
     };
     $('#testmode').onchange = function () {
       var on = this.checked, box = this;

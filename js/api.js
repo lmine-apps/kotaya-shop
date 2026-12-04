@@ -182,7 +182,7 @@
    *  本番のGASも、同じ action 名・同じ形の返事で作ります。
    * ============================================================ */
   var Mock = (function () {
-    var KEY = 'kotaya_mock_v3';
+    var KEY = 'kotaya_mock_v4';
     var HOLD_MIN = 15;   // カードの仮押さえ（分）
     var BANK_DAYS = 7;   // 振込の期限（日）
 
@@ -195,11 +195,16 @@
     function seed() {
       var open = iso(new Date(Date.now() - 24 * 3600e3));
       var close = '2026-12-25T23:59';
-      return {
+      var d = {
         settings: {
           stock_mode: 'menu',            // 'menu'=メニューごと ／ 'shared'=パック総数を共有
           pool_total: 120,               // shared のときの玄米もちパック総数
-          remain_display: 'always'       // 'always'=いつも出す ／ 'few'=残り5以下だけ ／ 'none'=出さない
+          remain_display: 'always',      // 'always'=いつも出す ／ 'few'=残り5以下だけ ／ 'none'=出さない
+          pause: false, pause_text: 'ただいま、ご注文の受付をお休みしています。再開まで、しばらくお待ちください。',
+          notice_on: false, notice_text: '', allow_bank: true, show_soldout: true, note_on: true, gift_on: true,
+          extra_ship_prefs: '北海道,沖縄県', ship_note_default: '年内に順次発送します。',
+          sender_name: 'こた家', sender_zip: '0000000', sender_address: '（デモ）○○県○○市○○1-1', sender_tel: '0000000000',
+          bank_bank: '（デモ）○○銀行', bank_branch: '○○支店', bank_type: '普通', bank_number: '0000000', bank_holder: 'デモ コウザ', bank_days: 7
         },
         products: [
           { id: 'mochi2', name: '玄米もち2パック', sub: '1パック6個入り × 2パック', price: 2430,
@@ -222,9 +227,17 @@
           sample(2, 'u-sample-2', 'mochi6', 6600, '見本 太郎', 'みほん たろう', '6040001', '京都府京都市中京区見本町4-5', 'card', 'paid', 9, ''),
           sample(3, 'u-sample-3', 'set', 9800, '見本 さくら', 'みほん さくら', '6500001', '兵庫県神戸市中央区見本通6-7', 'bank', 'bank_wait', 6, '玄米'),
           sample(4, 'u-sample-2', 'mochi2', 2430, '見本 太郎', 'みほん たろう', '6040001', '京都府京都市中京区見本町4-5', 'card', 'paid', 3, ''),
-          sample(5, 'u-sample-4', 'set', 9800, '見本 みどり', 'みほん みどり', '0600001', '北海道札幌市中央区見本条8-9', 'bank', 'bank_wait', 2, '白米')
+          sample(5, 'u-sample-4', 'set', 9800, '見本 みどり', 'みほん みどり', '0600001', '北海道札幌市中央区見本条8-9', 'bank', 'bank_wait', 2, '白米'),
+          sample(6, 'u-sample-5', 'set', 9800, '見本 ゆき', 'みほん ゆき', '1000001', '東京都千代田区見本1-1', 'card', 'paid', 1, '白米')
         ]
       };
+      var o5 = d.orders[4], o6 = d.orders[5];
+      o5.warn = '追加送料の地域（北海道）です。発送の前に、送料をお客様へご連絡ください';
+      o6.note = 'お歳暮です。のしは不要です。';
+      o6.gift = { name: '見本 おばあちゃん', zip: '9000001', address: '沖縄県那覇市見本1-2', tel: '0980000000' };
+      o6.warn = '追加送料の地域（沖縄県）です。発送の前に、送料をお客様へご連絡ください';
+      d.seq = 6;
+      return d;
       function sample(n, uid, pid, price, name, kana, zip, addr, pay, status, hoursAgo, rice) {
         var o = {
           id: 'K' + ('000' + n).slice(-4), uid: uid, product: pid, price: price,
@@ -281,22 +294,34 @@
       return Math.min(menu, byPool);
     }
 
-    function statusOf(d, p) {
-      var now = new Date(), a = jst(p.open_at), b = jst(p.close_at);
-      if (!d.settings.test_open && a && now < a) return 'before';
-      if (!d.settings.test_open && b && now > b) return 'closed';
+    function statusOf(d, p, uid) {
+      var now = new Date(), a = jst(p.open_at), b = jst(p.close_at), s = d.settings;
+      if (!s.test_open && s.pause) return 'paused';
+      if (!s.test_open && a && now < a) return 'before';
+      if (!s.test_open && b && now > b) return 'closed';
       if (remainOf(d, p) <= 0) return 'soldout';
+      if (uid && Number(p.limit) > 0 && d.orders.filter(function (o) {
+        return o.uid === uid && o.product === p.id && ACTIVE[o.status] && o.status !== 'hold';
+      }).length >= Number(p.limit)) return 'limit';
       return 'open';
     }
+    function prefs(d) { return String(d.settings.extra_ship_prefs || '').split(/[,、\s]+/).filter(function (x) { return x; }); }
+    function shipNote(d, p) { return (p && p.ship_note) || d.settings.ship_note_default || ''; }
 
-    function publicProduct(d, p) {
-      var r = remainOf(d, p), st = statusOf(d, p), mode = d.settings.remain_display;
+    function publicProduct(d, p, uid) {
+      var r = remainOf(d, p), st = statusOf(d, p, uid), mode = d.settings.remain_display;
       var show = st === 'open' && isFinite(r) && (mode === 'always' || (mode === 'few' && r <= 5));
       return {
         id: p.id, name: p.name, sub: p.sub, price: p.price, img: imgUrl(p.img_src), rice: !!p.rice, status: st,
         remain: show ? r : null,
-        open_label: fmtDate(p.open_at, true), close_label: fmtDate(p.close_at, true)
+        open_label: fmtDate(p.open_at, true), close_label: fmtDate(p.close_at, true),
+        ship_note: shipNote(d, p), limit: Number(p.limit) > 0 ? Number(p.limit) : 0
       };
+    }
+
+    function bankOf(d) {
+      var s = d.settings;
+      return { bank: s.bank_bank, branch: s.bank_branch, type: s.bank_type, number: s.bank_number, holder: s.bank_holder };
     }
 
     function publicOrder(d, o) {
@@ -306,13 +331,15 @@
         price: o.price, rice: o.rice, pay: o.pay, status: o.status,
         name: o.name, zip: o.zip, address: o.address,
         ordered_at: o.ordered_at, paid_at: o.paid_at, shipped_at: o.shipped_at, tracking: o.tracking,
-        bank_reported: !!o.bank_kana, bank_kana: o.bank_kana || '', bank_date: o.bank_date || ''
+        bank_reported: !!o.bank_kana, bank_kana: o.bank_kana || '', bank_date: o.bank_date || '',
+        note: o.note || '', gift: o.gift || null, ship_note: shipNote(d, p)
       };
       var t = jst(o.ordered_at).getTime();
       if (o.status === 'hold') { out.expires_at = iso(new Date(t + HOLD_MIN * 60e3)); out.pay_url = p.pay_url || ''; }
       if (o.status === 'bank_wait') {
-        out.expires_at = iso(new Date(t + BANK_DAYS * 86400e3));
-        out.bank = d.bank;
+        var days = Number(d.settings.bank_days) || BANK_DAYS;
+        out.expires_at = iso(new Date(t + days * 86400e3)).slice(0, 10) + 'T23:59';
+        out.bank = bankOf(d);
       }
       return out;
     }
@@ -344,12 +371,16 @@
       state: function (d, q) {
         var mine = d.orders.filter(function (o) { return o.uid === q.uid; });
         var last = mine.filter(function (o) { return o.status !== 'expired'; }).slice(-1)[0] || mine.slice(-1)[0];
+        var s = d.settings;
         return {
           ok: true,
-          test_mode: !!d.settings.test_open,
+          test_mode: !!s.test_open,
+          shop: { paused: !!s.pause && !s.test_open, pause_text: s.pause_text || '', notice: s.notice_on ? (s.notice_text || '') : '',
+                  allow_bank: s.allow_bank !== false, note_on: s.note_on !== false, gift_on: s.gift_on !== false, extra_prefs: prefs(d) },
           products: d.products.filter(function (p) { return p.published; })
             .sort(function (a, b) { return a.order - b.order; })
-            .map(function (p) { return publicProduct(d, p); }),
+            .map(function (p) { return publicProduct(d, p, q.uid); })
+            .filter(function (p) { return s.show_soldout !== false || p.status !== 'soldout'; }),
           pending: mine.filter(function (o) { return o.status === 'hold' || (o.status === 'bank_wait' && !o.bank_kana); })
             .map(function (o) { return publicOrder(d, o); }),
           last: last ? { name: last.name, kana: last.kana, email: last.email, tel: last.tel, zip: last.zip, address: last.address } : null,
@@ -363,12 +394,20 @@
         if (!q.uid) return { ok: false, error: 'no_uid' };
         var p = d.products.filter(function (x) { return x.id === q.product && x.published; })[0];
         if (!p) return { ok: false, error: 'no_product' };
-        var st = statusOf(d, p);
+        var st = statusOf(d, p, q.uid);
         if (st !== 'open') return { ok: false, error: st };
         var need = ['name', 'kana', 'email', 'tel', 'zip', 'address'];
         for (var i = 0; i < need.length; i++) if (!String(q[need[i]] || '').trim()) return { ok: false, error: 'missing' };
         if (p.rice && q.rice !== '玄米' && q.rice !== '白米') return { ok: false, error: 'missing' };
         if (q.pay !== 'card' && q.pay !== 'bank') return { ok: false, error: 'missing' };
+        if (q.pay === 'bank' && d.settings.allow_bank === false) return { ok: false, error: 'no_bank' };
+        var gift = null;
+        if (d.settings.gift_on !== false && q.gift) {
+          gift = { name: String(q.g_name || '').trim(), zip: String(q.g_zip || '').replace(/[^\d]/g, ''), address: String(q.g_address || '').trim(), tel: String(q.g_tel || '').replace(/[^\d]/g, '') };
+          if (!gift.name || !/^\d{7}$/.test(gift.zip) || gift.address.length < 6) return { ok: false, error: 'missing' };
+        }
+        var shipAddr = gift ? gift.address : String(q.address).trim();
+        var extra = prefs(d).filter(function (x) { return shipAddr.indexOf(x) === 0; })[0] || '';
         // カードの支払い待ちは1人1つだけ（本番のGASと同じ）
         d.orders.forEach(function (x) { if (x.uid === q.uid && x.status === 'hold') { x.status = 'cancelled'; note(x, 'お客様', '注文し直し'); } });
         d.seq += 1;
@@ -377,7 +416,9 @@
           name: q.name.trim(), kana: q.kana.trim(), email: q.email.trim(), tel: q.tel.trim(),
           zip: q.zip.trim(), address: q.address.trim(), pay: q.pay, rice: p.rice ? q.rice : '',
           status: q.pay === 'card' ? 'hold' : 'bank_wait',
-          ordered_at: iso(new Date()), paid_at: '', shipped_at: '', tracking: '', bank_kana: '', log: []
+          ordered_at: iso(new Date()), paid_at: '', shipped_at: '', tracking: '', bank_kana: '', log: [],
+          note: d.settings.note_on !== false ? String(q.note || '').trim().slice(0, 300) : '', gift: gift,
+          warn: extra ? '追加送料の地域（' + extra + '）です。発送の前に、送料をお客様へご連絡ください' : ''
         };
         d.orders.push(o); save(d);
         var out = { ok: true, order: publicOrder(d, o) };
@@ -503,7 +544,8 @@
           p = { id: 'p' + Date.now().toString(36), order: d.products.length + 1 };
           d.products.push(p);
         }
-        ['name', 'sub', 'pay_url', 'open_at', 'close_at', 'img_src'].forEach(function (k) { p[k] = String(x[k] || '').trim(); });
+        ['name', 'sub', 'pay_url', 'open_at', 'close_at', 'img_src', 'ship_note'].forEach(function (k) { p[k] = String(x[k] || '').trim(); });
+        p.limit = Number(x.limit) > 0 ? Math.floor(Number(x.limit)) : '';
         p.price = Number(x.price || 0);
         p.cap = (x.cap === '' || x.cap == null) ? '' : Number(x.cap);
         p.packs = Number(x.packs || 0);
@@ -519,8 +561,38 @@
         if (s.pool_total != null && s.pool_total !== '') d.settings.pool_total = Number(s.pool_total);
         if (['always', 'few', 'none'].indexOf(s.remain_display) > -1) d.settings.remain_display = s.remain_display;
         if (s.test_open === true || s.test_open === false) d.settings.test_open = s.test_open;
+        ['pause', 'notice_on', 'allow_bank', 'show_soldout', 'note_on', 'gift_on'].forEach(function (k) { if (s[k] === true || s[k] === false) d.settings[k] = s[k]; });
+        ['pause_text', 'notice_text', 'extra_ship_prefs', 'ship_note_default', 'sender_name', 'sender_zip', 'sender_address', 'sender_tel',
+         'bank_bank', 'bank_branch', 'bank_type', 'bank_number', 'bank_holder'].forEach(function (k) { if (typeof s[k] === 'string') d.settings[k] = s[k].trim(); });
+        if (s.bank_days !== undefined && s.bank_days !== '') {
+          var bd = Math.floor(Number(s.bank_days));
+          if (!(bd >= 1 && bd <= 30)) return { ok: false, error: 'bad_days' };
+          d.settings.bank_days = bd;
+        }
         save(d);
         return { ok: true };
+      },
+
+      admin_ship_many: function (d, q) {
+        var done = 0;
+        (q.order_ids || []).forEach(function (id) {
+          var o = find(d, id);
+          if (!o || o.status !== 'paid') return;
+          o.status = 'shipped'; o.shipped_at = iso(new Date());
+          note(o, who(d, q.token), '発送済み（まとめて）'); note(o, '自動', '発送のLINE OK（デモ）'); done++;
+        });
+        save(d);
+        return { ok: true, done: done, line_sent: done, line_ng: 0, skipped: (q.order_ids || []).length - done };
+      },
+
+      admin_product_move: function (d, q) {
+        var list = d.products.slice().sort(function (a, b) { return a.order - b.order; });
+        var i = list.map(function (x) { return x.id; }).indexOf(q.id), j = i + (Number(q.dir) < 0 ? -1 : 1);
+        if (i < 0 || j < 0 || j >= list.length) return { ok: true, moved: false };
+        var t = list[i]; list[i] = list[j]; list[j] = t;
+        list.forEach(function (x, k) { x.order = k + 1; });
+        save(d);
+        return { ok: true, moved: true };
       },
 
       /* デモ専用：見本のデータを最初の状態に戻す */
