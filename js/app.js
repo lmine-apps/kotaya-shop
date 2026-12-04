@@ -178,14 +178,84 @@
       '<div class="btns"><button type="submit" class="btn">内容の確認に進む</button></div>' +
       '</form></section>';
     $('#form').onsubmit = function (e) { e.preventDefault(); keep(); if (check()) showConfirm(); };
+    bindZip();
+  }
+
+  /* ---------------- 郵便番号 → 住所の前半を入れる ----------------
+   * 日本郵便のデータを元にした公開データ（yubinbango-data）を使います。
+   * 郵便番号の頭3けたぶんのファイルだけを読むので、7けたそのものは外に送りません。 */
+  var PREFS = ['', '北海道', '青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県', '茨城県', '栃木県', '群馬県', '埼玉県', '千葉県', '東京都', '神奈川県',
+    '新潟県', '富山県', '石川県', '福井県', '山梨県', '長野県', '岐阜県', '静岡県', '愛知県', '三重県', '滋賀県', '京都府', '大阪府', '兵庫県', '奈良県', '和歌山県',
+    '鳥取県', '島根県', '岡山県', '広島県', '山口県', '徳島県', '香川県', '愛媛県', '高知県', '福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県'];
+  var ZIPS = {}, zipWait = {}, zipAuto = '';
+  window.$yubin = function (data) {
+    var k = Object.keys(data || {})[0]; if (!k) return;
+    var pre = k.slice(0, 3); ZIPS[pre] = data;
+    (zipWait[pre] || []).forEach(function (f) { f(data); }); delete zipWait[pre];
+  };
+  function zipLookup(zip) {
+    var pre = zip.slice(0, 3);
+    if (ZIPS[pre]) return Promise.resolve(ZIPS[pre][zip] || null);
+    return new Promise(function (ok) {
+      var first = !zipWait[pre];
+      (zipWait[pre] = zipWait[pre] || []).push(function (d) { ok(d[zip] || null); });
+      setTimeout(function () { ok(undefined); }, 6000);              // 読めないときは、あきらめる
+      if (!first) return;
+      var s = document.createElement('script');
+      s.src = 'https://yubinbango.github.io/yubinbango-data/data/' + pre + '.js';
+      s.onerror = function () { ok(undefined); };
+      s.onload = function () { if (!ZIPS[pre]) { ZIPS[pre] = {}; ok(null); } };   // その頭3けたの番号がない
+      document.head.appendChild(s);
+    });
+  }
+  function bindZip() {
+    var f = $('#form'), z = f && f.elements.zip, ad = f && f.elements.address;
+    if (!z || !ad) return;
+    var hint = document.createElement('p');
+    hint.className = 'field__hint'; hint.hidden = true;
+    z.parentNode.appendChild(hint);
+    var last = '';
+    function run() {
+      // 全角の数字やハイフンも受け付ける
+      var v = z.value.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[^\d]/g, '');
+      if (v.length !== 7) { hint.hidden = true; last = ''; return; }
+      if (v === last) return;
+      last = v;
+      zipLookup(v).then(function (r) {
+        if (last !== v) return;
+        if (r === undefined) { hint.hidden = true; return; }        // 読めなかった：何も出さない（手で入れてもらう）
+        if (!r) { hint.textContent = 'この郵便番号の住所が見つかりませんでした。ご住所はそのままご入力ください。'; hint.hidden = false; return; }
+        var auto = (PREFS[Number(r[0])] || '') + (r[1] || '') + (r[2] || '');
+        var cur = ad.value.trim();
+        if (!cur || cur === zipAuto || (zipAuto && cur.indexOf(zipAuto) === 0)) {
+          ad.value = auto + (zipAuto && cur.indexOf(zipAuto) === 0 ? cur.slice(zipAuto.length) : '');
+          zipAuto = auto;
+          hint.textContent = '郵便番号からご住所の前半を入れました。続けて番地・建物名をご入力ください。';
+          hint.hidden = false;
+          try { ad.focus(); ad.setSelectionRange(ad.value.length, ad.value.length); } catch (e) {}
+        } else if (cur.indexOf(auto) !== 0) {
+          // すでに別の住所が入っている（前回のお届け先など）→ 勝手に消さず、ボタンで選んでもらう
+          hint.innerHTML = '郵便番号の住所：' + esc(auto) + ' <button type="button" class="textlink" id="zip-use">こちらに入れかえる</button>';
+          hint.hidden = false;
+          $('#zip-use').onclick = function () {
+            ad.value = auto; zipAuto = auto; hint.textContent = '入れかえました。続けて番地・建物名をご入力ください。';
+            try { ad.focus(); ad.setSelectionRange(ad.value.length, ad.value.length); } catch (e) {}
+          };
+        } else { hint.hidden = true; }
+      });
+    }
+    z.addEventListener('input', run);
+    z.addEventListener('change', run);
   }
 
   /* 入力の途中経過を覚えておく */
   function keep() {
     var f = $('#form'); if (!f) return;
     ['name', 'kana', 'email', 'tel', 'zip', 'address'].forEach(function (k) { S.form[k] = (f.elements[k].value || '').trim(); });
-    S.form.tel = S.form.tel.replace(/[^\d]/g, '');
-    S.form.zip = S.form.zip.replace(/[^\d]/g, '');
+    // 全角の数字（０９０…）で入れても通るように、半角に直してから数字だけにする
+    var half = function (s) { return s.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }); };
+    S.form.tel = half(S.form.tel).replace(/[^\d]/g, '');
+    S.form.zip = half(S.form.zip).replace(/[^\d]/g, '');
     S.form.pay = (f.elements.pay && f.elements.pay.value) || '';
     S.form.rice = (f.elements.rice && f.elements.rice.value) || '';
     S.form.agree = f.elements.agree.checked;
