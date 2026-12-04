@@ -35,7 +35,7 @@
 
   function showLogin(msg) {
     S.d = null; $('#me').textContent = '';
-    $('.tabs').hidden = true; $('#testbar').hidden = true; $('#pausebar').hidden = true; $('#links').hidden = true;
+    $('.tabs').hidden = true; $('#testbar').hidden = true; if ($('#pausebar')) $('#pausebar').hidden = true; $('#links').hidden = true;
     view.innerHTML =
       '<div class="box" style="max-width:420px;margin:28px auto 0"><img class="chara chara--sm" src="assets/chara.webp" alt="" width="360" height="336">' +
       '<p class="sec center" style="margin-top:0">ログイン</p>' +
@@ -130,18 +130,38 @@
       S.d = r; $('#me').textContent = r.me + ' で操作中';
       $('.tabs').hidden = false;
       $('#testbar').hidden = !r.settings.test_open;
-      $('#pausebar').hidden = !r.settings.pause;
+      if ($('#pausebar')) $('#pausebar').hidden = !r.settings.pause;   // 古いadmin.htmlが残っていても止まらないように
       var lk = $('#links');
       var now = new Date(), hm = now.getHours() + ':' + ('0' + now.getMinutes()).slice(-2);
       lk.innerHTML = '<button type="button" class="reload" id="reload">🔄 最新にする<span>' + hm + ' 時点</span></button>' +
         (r.sheet_url ? '<a href="' + esc(r.sheet_url) + '" target="_blank" rel="noopener">📊 スプレッドシートを開く</a>' : '') +
-        '<a href="manual.html" target="_blank" rel="noopener">📘 マニュアル</a>';
+        '<a href="manual.html" target="_blank" rel="noopener">📘 マニュアル</a>' +
+        '<a href="#" id="howto">🎬 使い方動画</a>';
       lk.hidden = false;
       $('#reload').onclick = refresh;
+      $('#howto').onclick = function (e) { e.preventDefault(); showHowto(); };
       draw();
     }).catch(function () {
       view.innerHTML = '<div class="box center"><b>読み込めませんでした</b><div class="btns"><button class="btn btn--sm" onclick="location.reload()">もう一度読み込む</button></div></div>';
     });
+  }
+
+  /* 使い方動画（約1分）を、その場で再生する。閉じるボタン・背景のタップで閉じる */
+  function showHowto() {
+    var w = document.createElement('div');
+    w.className = 'howto';
+    w.innerHTML = '<div class="howto__box" role="dialog" aria-modal="true" aria-label="管理アプリの使い方動画">' +
+      '<button type="button" class="howto__x" aria-label="閉じる">×</button>' +
+      '<video src="assets/howto/admin-howto.mp4" poster="assets/howto/admin-howto.jpg" controls playsinline preload="metadata"></video>' +
+      '<p class="howto__cap">管理アプリの使い方（約1分・音が出ます）。くわしくは「📘 マニュアル」へ。</p></div>';
+    document.body.appendChild(w);
+    var v = $('video', w);
+    function close() { try { v.pause(); } catch (e) {} w.remove(); document.removeEventListener('keydown', esc1); }
+    function esc1(e) { if (e.key === 'Escape') close(); }
+    $('.howto__x', w).onclick = close;
+    w.onclick = function (e) { if (e.target === w) close(); };
+    document.addEventListener('keydown', esc1);
+    var p = v.play(); if (p && p.catch) p.catch(function () {});   // 自動で再生できないときは、再生ボタンを押してもらう
   }
 
   /* 「最新にする」：スプシの今の中身を読み直す。見ていたタブと、画面の位置はそのまま */
