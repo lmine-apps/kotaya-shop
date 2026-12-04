@@ -266,6 +266,11 @@
     /* 期限切れの仮押さえを戻す */
     function sweep(d) {
       var now = Date.now(), changed = false;
+      // 再販の日時になっても売るものがない再販は終わらせる（本番のGASと同じ）
+      d.products.forEach(function (p) {
+        var ss = saleState(d, p);
+        if (ss.mode === 'resale' && ss.avail <= 0) { markSoldout(d, p); changed = true; }
+      });
       d.orders.forEach(function (o) {
         var t = jst(o.ordered_at).getTime();
         if (o.status === 'hold' && now - t > HOLD_MIN * 60e3) { o.status = 'expired'; changed = true; }
@@ -300,7 +305,7 @@
       if (!s.test_open && a && now < a) return 'before';
       if (!s.test_open && b && now > b) return 'closed';
       var ss = saleState(d, p);
-      if (ss.mode === 'resale_wait') return 'resale_wait';
+      if (ss.mode === 'resale_wait') return ss.waiting > 0 ? 'resale_wait' : 'soldout';
       if (ss.avail <= 0) return 'soldout';
       if (uid && Number(p.limit) > 0 && d.orders.filter(function (o) {
         return o.uid === uid && o.product === p.id && ACTIVE[o.status] && o.status !== 'hold';
@@ -341,7 +346,7 @@
         remain: show ? r : null,
         open_label: fmtDate(p.open_at, true), close_label: fmtDate(p.close_at, true),
         ship_note: shipNote(d, p), limit: Number(p.limit) > 0 ? Number(p.limit) : 0,
-        resale_label: ss.mode === 'resale_wait' ? fmtDate(ss.at, true) : '', resale: ss.mode === 'resale'
+        resale_label: st === 'resale_wait' ? fmtDate(ss.at, true) : '', resale: ss.mode === 'resale' && st === 'open'
       };
     }
 

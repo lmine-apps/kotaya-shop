@@ -441,7 +441,8 @@
     if (!isNew) {
       now = p.sale_mode === 'frozen' ? '<b>売り切れ</b>（' + A.fmtDate(p.soldout_at, true) + '）。キャンセルなどで戻った <b>再販待ち ' + p.waiting + ' 個</b>' +
           (p.resale_stale ? '<br><span class="err" style="display:inline">再販の予約（' + A.fmtDate(p.resale_at, true) + '）が、売り切れより前に過ぎていたので使っていません。日時を入れ直してください。</span>' : '')
-        : p.sale_mode === 'resale_wait' ? '<b>再販の予約中</b>：' + A.fmtDate(p.resale_at, true) + ' から（再販待ち ' + p.waiting + ' 個）'
+        : p.sale_mode === 'resale_wait' ? '<b>再販の予約中</b>：' + A.fmtDate(p.resale_at, true) + ' から（再販待ち ' + p.waiting + ' 個）' +
+          (p.waiting > 0 ? '' : '<br>いまは戻りが0個なので、お客様には「売り切れ」と出ています。この日時までに戻りがなければ、この再販は自動で終わります。')
         : p.sale_mode === 'resale' ? '<b>再販中</b>：残り ' + (p.avail == null ? '—' : p.avail) + ' 個'
         : 'ふつうの販売中' + (p.resale_on && p.resale_at ? '。<b>売り切れたら、' + A.fmtDate(p.resale_at, true) + ' から再販します（予約済み）</b>' : '（売り切れの記録なし）');
     }
