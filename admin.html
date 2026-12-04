@@ -28,7 +28,11 @@ body { font-size: 15px; line-height: 1.7; letter-spacing: .03em; }
 .abar__title { margin: 0; font-family: var(--f-head); font-size: 18px; font-weight: 700; letter-spacing: .06em; }
 .abar__me { color: var(--brown-sub); font-size: 13px; }
 .abar__links { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 4px 0 0; font-size: 13px; }
+.abar__links { align-items: center; }
 .abar__links a { color: var(--brown); font-weight: 700; text-decoration: none; border-bottom: 2px dotted var(--orange); }
+.reload { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; background: var(--brown); border: 0; border-radius: 999px; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.reload span { font-weight: 500; font-size: 11.5px; opacity: .8; }
+.reload:disabled { opacity: .6; cursor: default; }
 .tabs { display: flex; gap: 6px; margin: 8px 0 0; }
 .tab { flex: 1 1 0; padding: 9px 4px; background: transparent; border: 3px solid transparent; border-bottom: 0; border-radius: 12px 12px 0 0; color: var(--brown-sub); font: inherit; font-weight: 700; cursor: pointer; }
 .tab.is-on { background: var(--cream); border-color: var(--brown); color: var(--brown); margin-bottom: -3px; padding-bottom: 12px; }

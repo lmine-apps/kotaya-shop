@@ -131,13 +131,24 @@
       $('.tabs').hidden = false;
       $('#testbar').hidden = !r.settings.test_open;
       var lk = $('#links');
-      lk.innerHTML = (r.sheet_url ? '<a href="' + esc(r.sheet_url) + '" target="_blank" rel="noopener">📊 スプレッドシートを開く</a>' : '') +
+      var now = new Date(), hm = now.getHours() + ':' + ('0' + now.getMinutes()).slice(-2);
+      lk.innerHTML = '<button type="button" class="reload" id="reload">🔄 最新にする<span>' + hm + ' 時点</span></button>' +
+        (r.sheet_url ? '<a href="' + esc(r.sheet_url) + '" target="_blank" rel="noopener">📊 スプレッドシートを開く</a>' : '') +
         '<a href="manual.html" target="_blank" rel="noopener">📘 マニュアル</a>';
       lk.hidden = false;
+      $('#reload').onclick = refresh;
       draw();
     }).catch(function () {
       view.innerHTML = '<div class="box center"><b>読み込めませんでした</b><div class="btns"><button class="btn btn--sm" onclick="location.reload()">もう一度読み込む</button></div></div>';
     });
+  }
+
+  /* 「最新にする」：スプシの今の中身を読み直す。見ていたタブと、画面の位置はそのまま */
+  function refresh() {
+    var b = $('#reload');
+    if (b) { if (b.disabled) return; b.disabled = true; b.firstChild.textContent = '🔄 読み込み中…'; }
+    var y = window.scrollY;
+    load().then(function () { window.scrollTo(0, y); if (S.d) A.toast('最新の内容にしました'); });
   }
 
   function act(action, data, msg) {
