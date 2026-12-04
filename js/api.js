@@ -60,6 +60,17 @@
     return u;
   }
 
+  /* LINEの名前。LINEのボタンのURLに &name=[[snsname]] を付けると届く。URL → 端末の記憶 の順 */
+  function pickLineName() {
+    var n = (qs.get('name') || qs.get('snsname') || '').trim();
+    if (n && n.indexOf('[[') === -1) {
+      n = n.slice(0, 60);
+      try { localStorage.setItem('kotaya_line_name', n); } catch (e) {}
+      return n;
+    }
+    try { return localStorage.getItem('kotaya_line_name') || ''; } catch (e) { return ''; }
+  }
+
   /* ページをまたぐリンク。デモのときは ?mock=1 を引き継ぐ */
   function link(page, params) {
     var p = new URLSearchParams(params || {});
@@ -515,6 +526,6 @@
   g.App = {
     chrome: chrome, setStep: setStep, imgUrl: imgUrl,
     MOCK: MOCK, qs: qs, api: api, esc: esc, yen: yen, $: $, $all: $all,
-    jst: jst, fmtDate: fmtDate, pickUid: pickUid, link: link, ask: ask, toast: toast
+    jst: jst, fmtDate: fmtDate, pickUid: pickUid, pickLineName: pickLineName, link: link, ask: ask, toast: toast
   };
 })(window);

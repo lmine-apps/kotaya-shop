@@ -12,7 +12,7 @@
   'use strict';
   var A = window.App, esc = A.esc, yen = A.yen, $ = A.$, $all = A.$all;
   var view = $('#view');
-  var S = { uid: A.pickUid(), data: null, picked: A.qs.get('p') || '', form: {}, order: null, timer: null, poll: null };
+  var S = { uid: A.pickUid(), lineName: A.pickLineName(), data: null, picked: A.qs.get('p') || '', form: {}, order: null, timer: null, poll: null };
 
   A.chrome(1);
 
@@ -225,7 +225,7 @@
     $('#back').onclick = showSelect;
     $('#go').onclick = function () {
       var b = this; b.disabled = true; b.textContent = '送信しています…';
-      A.api('hold', Object.assign({ uid: S.uid, product: S.picked }, F)).then(function (r) {
+      A.api('hold', Object.assign({ uid: S.uid, product: S.picked, line_name: S.lineName }, F)).then(function (r) {
         if (!r.ok) return holdFailed(r.error, b);
         S.order = r.order; S.payUrl = r.pay_url || '';
         S.data.pending = [r.order];
