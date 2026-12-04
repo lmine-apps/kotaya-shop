@@ -73,8 +73,15 @@
     drawPicks();
     drawForm();
     bindOrdersLink();
-    clearInterval(S.poll);
-    S.poll = setInterval(function () { if ($('#picks')) load(false); }, CONFIG.POLL_INTERVAL);
+    clearTimeout(S.poll);
+    // 残りの数の自動更新。みんなが同じ瞬間に読みに来ないよう、間隔を人ごとにばらす。画面を見ていないときは休む
+    (function next() {
+      S.poll = setTimeout(function () {
+        if (!$('#picks')) return;
+        if (!document.hidden) load(false);
+        next();
+      }, CONFIG.POLL_INTERVAL * (0.75 + Math.random() * 0.5));
+    })();
   }
 
   function ordersLink() {

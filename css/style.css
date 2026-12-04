@@ -55,7 +55,7 @@ a { color: var(--accent); }
 /* ---- 見出しまわり ---- */
 .wrap { max-width: 600px; margin: 0 auto; padding: 0 14px 56px; }
 .head { padding: 28px 10px 0; text-align: center; }
-.head__logo { display: block; width: 150px; max-width: 46%; height: auto; margin: 0 auto 6px; }
+.head__logo { display: block; width: 52px; height: auto; margin: 0 auto 4px; }
 .head__kicker { margin: 0 0 4px; color: var(--accent); font-size: 14px; letter-spacing: .24em; line-height: 1.7; }
 .head__title { margin: 0; font-family: var(--f-head); font-size: 28px; font-weight: 700; letter-spacing: .08em; line-height: 1.5; }
 .head__dots { width: 84px; margin: 12px auto 0; border-top: 4px dotted var(--orange); }
@@ -202,7 +202,7 @@ textarea.input { min-height: 88px; resize: vertical; }
 
 /* 読み込み中：くるくるの代わりに、キャラクターがゆらゆら */
 .spin {
-  width: 64px; height: 60px; margin: 0 auto 10px; border: 0; border-radius: 0;
+  width: 38px; height: 36px; margin: 0 auto 10px; border: 0; border-radius: 0;
   background: url(../assets/chara.webp) center / contain no-repeat;
   animation: charaBob 1.1s ease-in-out infinite;
   transform-origin: 50% 90%;
@@ -213,9 +213,9 @@ textarea.input { min-height: 88px; resize: vertical; }
 }
 
 /* 画面の中に出すキャラクター（お礼・お知らせのそばに） */
-.chara { display: block; width: 96px; height: auto; margin: 0 auto 8px; animation: charaHop .7s cubic-bezier(.3,1.6,.5,1) both; transform-origin: 50% 100%; }
-.chara--sm { width: 64px; }
-.chara--xs { display: inline-block; width: 30px; margin: 0 6px 0 0; vertical-align: -8px; animation: none; }
+.chara { display: block; width: 40px; height: auto; margin: 0 auto 6px; animation: charaHop .7s cubic-bezier(.3,1.6,.5,1) both; transform-origin: 50% 100%; }
+.chara--sm { width: 34px; }
+.chara--xs { display: inline-block; width: 22px; margin: 0 5px 0 0; vertical-align: -5px; animation: none; }
 @keyframes charaHop {
   0%   { opacity: 0; transform: translateY(14px) scale(.7); }
   60%  { opacity: 1; transform: translateY(-4px) scale(1.04); }

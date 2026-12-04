@@ -119,19 +119,36 @@
 
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
-  function callGas(action, data, left) {
+  /*
+   * 混んでいるとき、Google はGASを動かさずに断ってきます（JSONではない画面が返る）。
+   * そのときは、少しずつ間をあけ、人ごとに時間をばらして、自動でつなぎ直します。
+   * ・読むだけの通信（state など）は、通信が切れたときもつなぎ直します。
+   * ・書きこむ通信（注文など）は、届いたか分からない「通信切れ」ではやり直しません（二重注文を防ぐため）。
+   */
+  var READ_ONLY = { state: 1, my_orders: 1, ping: 1 };
+  var busyToast = 0;
+  function callGas(action, data, left, n) {
+    n = n || 0;
     var body = JSON.stringify(Object.assign({ action: action }, data || {}));
+    var rejected = false;   // true = GASが動く前に断られた（やり直しても安全）
     return fetch(CONFIG.GAS_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: body,
       redirect: 'follow'
     }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
+      if (!r.ok) { rejected = r.status === 429 || r.status >= 500; throw new Error('HTTP ' + r.status); }
+      return r.text().then(function (t) {
+        try { var j = JSON.parse(t); } catch (e) { rejected = true; throw new Error('busy'); }
+        if (READ_ONLY[action] && j && j.ok === false && j.error === 'server') { rejected = true; throw new Error('server'); }
+        return j;
+      });
     }).catch(function (e) {
-      if (left > 0) return wait(CONFIG.RETRY_WAIT).then(function () { return callGas(action, data, left - 1); });
-      throw e;
+      var again = left > 0 && (rejected || READ_ONLY[action]);
+      if (!again) throw e;
+      if (n === 0 && Date.now() - busyToast > 8000) { busyToast = Date.now(); toast('ただいま混み合っています。自動でつなぎ直しています…'); }
+      var ms = CONFIG.RETRY_WAIT * Math.pow(2, n) * (0.5 + Math.random());   // 1.2秒・2.4秒・4.8秒…を、人ごとにばらす
+      return wait(ms).then(function () { return callGas(action, data, left - 1, n + 1); });
     });
   }
 

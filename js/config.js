@@ -65,6 +65,6 @@ const CONFIG = {
   POLL_INTERVAL: 20000,
 
   /* 通信のやり直し（GASの立ち上がりで失敗することがあるため） */
-  RETRY_COUNT: 2,
+  RETRY_COUNT: 5,   // 混んでいるときの自動つなぎ直しの回数（間隔は1.2秒から倍々に、人ごとにばらす）
   RETRY_WAIT: 1200
 };
