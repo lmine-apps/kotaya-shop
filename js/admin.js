@@ -145,7 +145,7 @@
         if (r.error === 'login') { setToken(''); return showLogin('もう一度ログインしてください。'); }
         A.toast('うまくいきませんでした。画面を読み直します'); return load();
       }
-      A.toast(msg);
+      A.toast(typeof msg === 'function' ? msg(r) : msg);
       return load();
     });
   }
@@ -259,9 +259,17 @@
     } else if (a === 'ship') {
       A.ask({
         title: '発送済みにしますか？',
-        body: who + '<div class="field" style="margin:12px 0 0"><label class="field__label" for="trk">お問い合わせ番号（なくてもかまいません）</label><input class="input" id="trk" inputmode="numeric"></div>',
+        body: who + '<br>「発送済みにする」を押すと、お客様のLINEに発送のお知らせが届きます（設定してあるとき）。' +
+          '<div class="field" style="margin:12px 0 0"><label class="field__label" for="trk">お問い合わせ番号（なくてもかまいません）</label><input class="input" id="trk" inputmode="numeric">' +
+          '<p class="help">入れると、お客様のご注文確認の画面に出ます。</p></div>',
         yes: '発送済みにする', read: function (w) { return { tracking: $('#trk', w).value }; }
-      }).then(function (v) { if (v) act('admin_ship', { order_id: id, tracking: v.tracking }, '発送済みにしました'); });
+      }).then(function (v) {
+        if (v) act('admin_ship', { order_id: id, tracking: v.tracking }, function (r) {
+          if (r.line_sent) return '発送済みにして、LINEでお知らせしました';
+          if (r.line_result) return '発送済みにしました（LINEは送れませんでした）';
+          return '発送済みにしました';
+        });
+      });
     } else if (a === 'unship') {
       A.ask({ title: '発送済みを取り消しますか？', body: who, yes: '取り消す' })
         .then(function (y) { if (y) act('admin_unship', { order_id: id }, '発送待ちに戻しました'); });

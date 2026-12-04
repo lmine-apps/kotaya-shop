@@ -429,8 +429,8 @@
         var o = find(d, q.order_id);
         if (!o || o.status !== 'paid') return { ok: false, error: 'not_found' };
         o.status = 'shipped'; o.shipped_at = iso(new Date()); o.tracking = String(q.tracking || '').trim();
-        note(o, who(d, q.token), '発送済み'); save(d);
-        return { ok: true };
+        note(o, who(d, q.token), '発送済み'); note(o, '自動', '発送のLINE OK（デモ）'); save(d);
+        return { ok: true, line_sent: true, line_result: 'OK' };
       },
 
       admin_unship: function (d, q) {
