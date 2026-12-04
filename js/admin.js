@@ -454,7 +454,8 @@
         '<label class="sw" style="margin-top:8px"><input type="checkbox" data-k="resale_on"' + (p.resale_on ? ' checked' : '') + '>再販する（売り切れの前から予約しておけます）</label>' +
         '<div class="grid2" data-resale' + (p.resale_on ? '' : ' hidden') + '>' +
         '<div class="field"><label class="field__label">再販の開始（日時）</label><input class="input" type="datetime-local" step="60" data-k="resale_at" value="' + esc(p.resale_at || '') + '">' +
-        '<p class="help">売り切れたあと、この日時から戻った分を売ります。開始までは、お客様のメニューに「◯月◯日 再販予定」と出ます。売り切れる前に過ぎてしまった予約は使いません。</p></div>' +
+        '<p class="help">売り切れたあと、この日時から戻った分を売ります。開始までは、お客様のメニューに「◯月◯日 再販予定」と出ます。売り切れる前に過ぎてしまった予約は使いません。</p>' +
+        '<p class="help"><b>※戻り（売るもの）が0個のあいだは、お客様のメニューに「再販予定」は出ません</b>（「売り切れ」のまま）。この日時になっても0個なら、この再販は自動で終わります。</p></div>' +
         '<div class="field"><label class="field__label">再販する数</label><input class="input" type="number" inputmode="numeric" min="1" data-k="resale_cap" value="' + esc(p.resale_cap || '') + '" placeholder="空＝戻った分ぜんぶ' + (p.sale_mode !== 'normal' ? '（いま ' + p.waiting + ' 個）' : '') + '">' +
         '<p class="help">再販の分が売り切れたら、また「売り切れ」に戻り、予約は終わります（次の再販は入れ直し）。</p></div></div>' +
         (p.sale_mode !== 'normal'
