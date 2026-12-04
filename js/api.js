@@ -314,10 +314,13 @@
       var waiting = isFinite(r) ? Math.max(0, r) : 0;
       if (p.resale_on) {
         var st = jst(p.resale_at);
-        if (st && new Date() < st) return { mode: 'resale_wait', avail: 0, waiting: waiting, at: p.resale_at };
-        var since = st || jst(p.soldout_at), cap = Number(p.resale_cap) || 0;
-        var n = d.orders.filter(function (o) { return o.product === p.id && ACTIVE[o.status] && jst(o.ordered_at) >= since; }).length;
-        return { mode: 'resale', avail: cap > 0 ? Math.min(r, cap - n) : r, waiting: waiting, at: p.resale_at };
+        if (st && st >= jst(p.soldout_at)) {
+          if (new Date() < st) return { mode: 'resale_wait', avail: 0, waiting: waiting, at: p.resale_at };
+          var cap = Number(p.resale_cap) || 0;
+          var n = d.orders.filter(function (o) { return o.product === p.id && ACTIVE[o.status] && jst(o.ordered_at) >= st; }).length;
+          return { mode: 'resale', avail: cap > 0 ? Math.min(r, cap - n) : r, waiting: waiting, at: p.resale_at };
+        }
+        return { mode: 'frozen', avail: 0, waiting: waiting, stale: true };
       }
       return { mode: 'frozen', avail: 0, waiting: waiting };
     }
@@ -521,7 +524,7 @@
           products: d.products.slice().sort(function (a, b) { return a.order - b.order; }).map(function (p) {
             var r = remainOf(d, p), ss = saleState(d, p);
             return Object.assign({}, p, { img: imgUrl(p.img_src), sold: sold(d, p), remain: isFinite(r) ? r : null, status: statusOf(d, p),
-              hold_returns: p.hold_returns !== false, sale_mode: ss.mode, waiting: ss.waiting, avail: isFinite(ss.avail) ? ss.avail : null,
+              hold_returns: p.hold_returns !== false, sale_mode: ss.mode, waiting: ss.waiting, avail: isFinite(ss.avail) ? ss.avail : null, resale_stale: !!ss.stale,
               resale_on: !!p.resale_on, resale_at: p.resale_at || '', resale_cap: p.resale_cap || '', soldout_at: p.soldout_at || '' });
           }),
           pool_used: d.products.reduce(function (s, p) { return s + sold(d, p) * Number(p.packs || 0); }, 0),
@@ -573,6 +576,7 @@
         p.limit = Number(x.limit) > 0 ? Math.floor(Number(x.limit)) : '';
         if (x.hold_returns === true || x.hold_returns === false) p.hold_returns = x.hold_returns;
         if (x.resale_on === true || x.resale_on === false) {
+          if (x.resale_on && !x.resale_at) return { ok: false, error: 'bad_resale' };
           p.resale_on = x.resale_on; p.resale_at = String(x.resale_at || ''); p.resale_cap = Number(x.resale_cap) > 0 ? Math.floor(Number(x.resale_cap)) : '';
         }
         markSoldout(d, p);
@@ -591,7 +595,7 @@
         if (s.pool_total != null && s.pool_total !== '') d.settings.pool_total = Number(s.pool_total);
         if (['always', 'few', 'none'].indexOf(s.remain_display) > -1) d.settings.remain_display = s.remain_display;
         if (s.test_open === true || s.test_open === false) d.settings.test_open = s.test_open;
-        if (s.test_open === false) d.products.forEach(function (p) { p.soldout_at = ''; p.resale_on = false; });
+        if (s.test_open === false) d.products.forEach(function (p) { p.soldout_at = ''; });
         ['pause', 'notice_on', 'allow_bank', 'show_soldout', 'note_on', 'gift_on'].forEach(function (k) { if (s[k] === true || s[k] === false) d.settings[k] = s[k]; });
         ['pause_text', 'notice_text', 'extra_ship_prefs', 'ship_note_default', 'sender_name', 'sender_zip', 'sender_address', 'sender_tel',
          'bank_bank', 'bank_branch', 'bank_type', 'bank_number', 'bank_holder'].forEach(function (k) { if (typeof s[k] === 'string') d.settings[k] = s[k].trim(); });
