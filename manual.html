@@ -139,6 +139,11 @@ code { font-family:Consolas,ui-monospace,monospace; background:var(--cream-deep)
         <li><b>受付前・受付終了</b>：販売期間の外は選べません。</li>
       </ul>
       <p>すでに注文したことがある方は、まず「ご注文の確認」が開きます（手順6）。</p>
+      <ul>
+        <li><b>開いたとき</b>：こた家のキャラクターが1秒ほど出てから始まります（同じ画面では最初の1回だけ。タップするとすぐ消えます）。</li>
+        <li><b>文字の大きさ</b>：右上の「標準｜大｜特大」で、画面ぜんぶの文字を大きくできます。選んだ大きさは、その端末で覚えています。「字が小さくて読めない」と言われたら、ここを案内してください。</li>
+        <li><b>混み合っているとき</b>：「ただいま混み合っています。自動でつなぎ直しています…」と出ることがあります。数秒で自動でつながるので、そのまま待ってもらえば大丈夫です。</li>
+      </ul>
     </div>
     <figure class="shot"><img src="assets/shots/c-menu.jpg" alt="メニューを選ぶ画面"><figcaption>メニューを選ぶ画面</figcaption></figure>
   </div>
@@ -148,7 +153,7 @@ code { font-family:Consolas,ui-monospace,monospace; background:var(--cream-deep)
       <h4><span class="step__n">2</span>お届け先と支払い方法を入れる</h4>
       <p>お名前・ふりがな・メール・電話・郵便番号・住所・支払い方法（カード／銀行振込）を入れて、注意書きに同意します。</p>
       <ul>
-        <li>こた家セットだけ、お米の種類（玄米／白米）を選びます。</li>
+        <li>お米の種類（玄米／白米）は、商品で「お米の種類を選んでもらう」をオンにしたときだけ聞きます（いまは白米のみなので、どの商品も聞きません）。</li>
         <li>2回目からは、前回のお届け先が入った状態で始まります。</li>
       </ul>
     </div>
@@ -192,12 +197,14 @@ code { font-family:Consolas,ui-monospace,monospace; background:var(--cream-deep)
       <ul>
         <li><b>1通目</b>：決済のお知らせ（商品名・金額）。カードの方だけ。</li>
         <li><b>2通目</b>：お礼と「ご注文の確認」ボタン。カードの方は決済のすぐあと、振込の方は運営が入金を確認したとき。</li>
+        <li><b>発送のお知らせ</b>：運営が「発送済み」にしたとき（<a href="#ship">4-3</a>）。</li>
       </ul>
       <p>ボタンを押すと、注文内容と<b>発送の状況</b>（ご注文 → お支払い → 発送）が見られます。表示は次のように変わります。</p>
       <ul>
-        <li>カード：お支払いの確認中 → 発送の準備中 → 発送しました</li>
-        <li>振込：ご入金待ち → ご入金を確認中（振込完了の連絡のあと）→ ご入金を確認しました（発送の準備中）→ 発送しました</li>
+        <li>カード：お支払いの確認中 → 発送の準備中 → <b>12月10日に発送しました</b></li>
+        <li>振込：ご入金待ち → ご入金を確認中（振込完了の連絡のあと）→ ご入金を確認しました（発送の準備中）→ <b>12月10日に発送しました</b></li>
       </ul>
+      <p>発送すると、<b>発送日</b>がラベルと「発送」の下に出ます。お問い合わせ番号を入れた場合は、それも出ます。</p>
       <p>下の「追加で注文する」から、もう1つ注文できます。</p>
     </div>
     <figure class="shot tall"><img src="assets/shots/c-orders.jpg" alt="ご注文の確認"><figcaption>ご注文の確認</figcaption></figure>
@@ -238,6 +245,8 @@ code { font-family:Consolas,ui-monospace,monospace; background:var(--cream-deep)
         <li><b>同じお届け先に◯件</b>：同じ方の発送待ちが複数あると出ます。まとめて送れます。</li>
       </ul>
       <p>上の「📊 スプレッドシートを開く」「📘 マニュアル」から、それぞれ開けます。</p>
+      <p><b>🔄 最新にする</b>：押すと、スプレッドシートの今の中身を読み直します（見ていたタブと画面の位置はそのまま）。横の「16:03 時点」が、いつのデータかの目印です。開きっぱなしにしていたときや、スプレッドシートを直接直したあとに押してください。<br>
+        ※「商品と在庫」で入力の途中に押すと、保存していない入力は元に戻ります。先に保存してください。</p>
     </div>
     <figure class="shot"><img src="assets/shots/a-orders.jpg" alt="ご注文タブ"><figcaption>ご注文タブ</figcaption></figure>
   </div>
@@ -256,7 +265,7 @@ code { font-family:Consolas,ui-monospace,monospace; background:var(--cream-deep)
     <figure class="shot"><img src="assets/shots/a-card-bank.jpg" alt="入金待ちのご注文"><figcaption>入金待ちのご注文</figcaption></figure>
   </div>
 
-  <h3>4-3　発送したら「発送済み」にする</h3>
+  <h3 id="ship">4-3　発送したら「発送済み」にする</h3>
   <div class="step">
     <div>
       <ol>
@@ -288,7 +297,7 @@ code { font-family:Consolas,ui-monospace,monospace; background:var(--cream-deep)
       <table>
         <tr><th>項目</th><th>説明</th></tr>
         <tr><td>価格</td><td>画面に出す金額。<b>実際に決済される金額はStripeの商品で決まります。必ず同じにしてください。</b></td></tr>
-        <tr><td>販売数</td><td>この期間に売る数。空にすると上限なし。</td></tr>
+        <tr><td>販売数</td><td>この期間に売る数。空にすると上限なし。<br>「売れた数」と「残り」は、<b>販売期間の中に入ったご注文だけ</b>を数えます（来年また期間を決め直したとき、0から数え直せるように）。テストモードで販売期間の前に入れた注文は数えません。</td></tr>
         <tr><td>販売期間</td><td>4つから選び、日時はカレンダーで入れます。<br>
           ・<b>いつでも（常時販売）</b>：期間なし。販売数に達するまで受付<br>
           ・<b>開始日時から（終了なし）</b>：決めた日時から受付、終わりは決めない<br>
@@ -371,6 +380,8 @@ code { font-family:Consolas,ui-monospace,monospace; background:var(--cream-deep)
       <tr><td>取り消し</td><td>お客様が取りやめた／運営が取り消した</td><td>戻った</td></tr>
     </table>
     <p>「注意」の列に文字が入っている行は、確認が必要なご注文です（管理アプリにも表示されます）。</p>
+    <p><b>LINE名</b>：カード決済のときにプロラインから届いた友だちの名前が入ります。振込の注文でも、同じ方の前の注文に名前があれば引きつぎます。<br>
+      <b>発送LINE</b>：発送のお知らせを送った日時と結果（「OK」なら届いています。空なら未送信）。</p>
   </div>
 
   <div class="note warn"><b>シートを直接さわるときの注意</b>見出し（1行目）の文字は変えないでください。列の順番の入れ替え・行の削除もしないでください。アプリが読めなくなります。共有設定は「制限付き」のままにしてください（お客様の住所が入っています）。</div>
@@ -381,6 +392,7 @@ code { font-family:Consolas,ui-monospace,monospace; background:var(--cream-deep)
       <tr><th>キー</th><th>入れるもの</th></tr>
       <tr><td><code>bank_bank</code> ほか <code>bank_…</code></td><td>振込先（銀行名・支店名・口座種別・口座番号・口座名義）。お客様の振込画面に出ます</td></tr>
       <tr><td><code>beacon_paid</code></td><td>入金確認のときにお礼のLINE（2通目）を送る先。プロラインの41番シナリオのステップの「実行URL」<br><code>https://autosns.jp/api/call-beacon/ステップID/[[uid]]</code></td></tr>
+      <tr><td><code>beacon_shipped</code></td><td>「発送済み」にしたときに発送のお知らせLINEを送る先（プロラインのステップの実行URL）。いまは <code>M7B0kf4PGN</code> のステップ。<b>このステップには「外部プログラム」を入れないこと</b></td></tr>
       <tr><td><code>hold_minutes</code> / <code>bank_days</code></td><td>カードの取り置き時間（分。いまは15）／振込の期限（日。いまは7＝注文日から7日後の23:59まで）</td></tr>
       <tr><td><code>test_uids</code></td><td>販売期間の前でも注文できる人のLINEのuid（テスト用）。<b>本番前に空に</b></td></tr>
       <tr><td><code>test_open</code></td><td>テストモード（管理アプリの設定タブで切り替えるので、ここはさわらない）</td></tr>
@@ -434,6 +446,7 @@ code { font-family:Consolas,ui-monospace,monospace; background:var(--cream-deep)
       <li>3つとも「公開」になっている</li>
       <li>設定シートに振込先が入っている</li>
       <li>設定シートの <code>beacon_paid</code> に、41番のステップの実行URLが入っている（振込の方へのお礼LINE）</li>
+      <li>設定シートの <code>beacon_shipped</code> に、発送のお知らせのステップの実行URLが入っている</li>
       <li>設定シートの <code>test_uids</code> が空</li>
       <li>管理アプリのテストモードがオフ（赤い帯が出ていない）</li>
       <li>テストで作った注文行を、注文シートから消した</li>
