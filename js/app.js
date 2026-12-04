@@ -449,7 +449,8 @@
   function track(o) {
     var n = o.status === 'shipped' ? 3 : o.status === 'paid' ? 2 : 1;
     return '<div class="track">' + ['ご注文', 'お支払い', '発送'].map(function (s, i) {
-      return '<div class="track__p' + (i < n ? ' is-done' : '') + '">' + s + '</div>';
+      var sub = (i === 2 && o.status === 'shipped' && o.shipped_at) ? '<br><span class="track__date">' + A.fmtDate(o.shipped_at) + '</span>' : '';
+      return '<div class="track__p' + (i < n ? ' is-done' : '') + '">' + s + sub + '</div>';
     }).join('') + '</div>';
   }
 
@@ -457,7 +458,8 @@
     var L = LABEL[o.status] || ['', 'off'];
     if (o.status === 'bank_wait' && o.bank_reported) L = ['ご入金を確認中', 'wait'];
     if (o.status === 'paid' && o.pay === 'bank') L = ['ご入金を確認しました（発送の準備中）', 'paid'];
-    var h = '<section class="card"><p style="margin:0 0 6px"><span class="badge badge--' + L[1] + '">' + L[0] + '</span></p>' +
+    if (o.status === 'shipped' && o.shipped_at) L = [A.fmtDate(o.shipped_at).replace(/（.）$/, '') + 'に発送しました', 'ship'];
+    var h ='<section class="card"><p style="margin:0 0 6px"><span class="badge badge--' + L[1] + '">' + L[0] + '</span></p>' +
       '<p class="card__title" style="margin-bottom:4px">' + esc(o.product_name) + (o.rice ? '（' + esc(o.rice) + '）' : '') + '</p>' +
       track(o) + '<dl class="rows">' +
       row('ご注文番号', '<span class="num">' + esc(o.id) + '</span>') +
