@@ -150,12 +150,29 @@
   function showHowto() {
     var w = document.createElement('div');
     w.className = 'howto';
-    w.innerHTML = '<div class="howto__box" role="dialog" aria-modal="true" aria-label="管理アプリの使い方動画">' +
+    var VIDS = [
+      ['daily', '① 毎日やること', '入金の確認と発送、スプシでの入金確認（約1分）'],
+      ['customer', '② お客様の画面', 'LINEから注文して届くまでの、お客様の流れ（約1分）'],
+      ['plus', '③ 便利な機能', 'まとめて発送・売上・再販・一時停止など（約1分）']
+    ];
+    w.innerHTML = '<div class="howto__box" role="dialog" aria-modal="true" aria-label="使い方動画">' +
       '<button type="button" class="howto__x" aria-label="閉じる">×</button>' +
-      '<video src="assets/howto/admin-howto.mp4" poster="assets/howto/admin-howto.jpg" controls playsinline preload="metadata"></video>' +
-      '<p class="howto__cap">管理アプリの使い方（約1分・音が出ます）。くわしくは「📘 マニュアル」へ。</p></div>';
+      '<div class="howto__tabs">' + VIDS.map(function (x, i) {
+        return '<button type="button" data-v="' + x[0] + '"' + (i ? '' : ' class="is-on"') + '>' + x[1] + '</button>';
+      }).join('') + '</div>' +
+      '<video controls playsinline preload="metadata"></video>' +
+      '<p class="howto__cap"></p></div>';
     document.body.appendChild(w);
     var v = $('video', w);
+    function pick(k, play) {
+      var x = VIDS.filter(function (y) { return y[0] === k; })[0];
+      $all('.howto__tabs button', w).forEach(function (b) { b.classList.toggle('is-on', b.getAttribute('data-v') === k); });
+      v.src = 'assets/howto/' + k + '.mp4'; v.poster = 'assets/howto/' + k + '.jpg';
+      $('.howto__cap', w).textContent = x[2] + '・音が出ます。くわしくは「📘 マニュアル」へ。';
+      if (play) { var pp = v.play(); if (pp && pp.catch) pp.catch(function () {}); }
+    }
+    $all('.howto__tabs button', w).forEach(function (b) { b.onclick = function () { pick(b.getAttribute('data-v'), true); }; });
+    pick('daily', false);
     function close() { try { v.pause(); } catch (e) {} w.remove(); document.removeEventListener('keydown', esc1); }
     function esc1(e) { if (e.key === 'Escape') close(); }
     $('.howto__x', w).onclick = close;

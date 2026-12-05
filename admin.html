@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="202612051409">
+<meta name="app-version" content="202612051533">
 <title>管理アプリ｜こた家</title>
 <link rel="manifest" href="manifest-admin.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -17,7 +17,7 @@
 <link href="https://fonts.googleapis.com" rel="preconnect">
 <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Zen+Maru+Gothic:wght@500;700;900&family=Kiwi+Maru:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=202612051409">
+<link rel="stylesheet" href="css/style.css?v=202612051533">
 <link rel="preload" href="assets/chara.webp" as="image" type="image/webp">
 <style>
 /* 管理アプリは一覧と数字が多いので、色と書体は同じまま、飾りを控えめにしています */
@@ -77,6 +77,9 @@ details.box[open] > summary { margin-bottom: 14px; padding-bottom: 10px; border-
 .howto__box video { width: 100%; max-height: calc(100vh - 110px); aspect-ratio: 9 / 16; border-radius: 18px; background: #000; box-shadow: 0 10px 40px rgba(0,0,0,.4); }
 .howto__x { position: absolute; top: -10px; right: -6px; z-index: 2; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #fff; color: var(--brown); font-size: 24px; font-weight: 700; line-height: 40px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
 .howto__cap { margin: 10px 0 0; color: #fff; font-size: 13px; text-align: center; }
+.howto__tabs { display: flex; gap: 6px; width: 100%; margin: 0 0 10px; padding-right: 40px; }
+.howto__tabs button { flex: 1; min-height: 38px; padding: 4px 6px; border-radius: 19px; border: 2px solid rgba(255,255,255,.7); background: transparent; color: #fff; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.howto__tabs button.is-on { background: #fff; color: var(--brown); border-color: #fff; }
 .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .tools .btn { flex: 1 1 200px; width: auto; max-width: none; margin: 0; min-height: 42px; font-size: 14px; }
 .bulk { position: sticky; bottom: 10px; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; margin: 12px 0; background: var(--brown); color: #fff; border-radius: 14px; box-shadow: 0 4px 0 rgba(0,0,0,.15); }
@@ -137,9 +140,9 @@ textarea.input { resize: vertical; line-height: 1.7; }
   <div id="view"><div class="loading"><span class="spin"></span>読み込んでいます</div></div>
 </main>
 
-<script src="js/config.js?v=202612051409"></script>
-<script src="js/api.js?v=202612051409"></script>
-<script src="js/push.js?v=202612051409"></script>
-<script src="js/admin.js?v=202612051409"></script>
+<script src="js/config.js?v=202612051533"></script>
+<script src="js/api.js?v=202612051533"></script>
+<script src="js/push.js?v=202612051533"></script>
+<script src="js/admin.js?v=202612051533"></script>
 </body>
 </html>
