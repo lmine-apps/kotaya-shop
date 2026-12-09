@@ -729,6 +729,11 @@
     return '<div class="field"><label class="field__label" for="' + k + '">' + label + '</label><input class="input" id="' + k + '" value="' + esc(s[k] == null ? '' : s[k]) + '" ' + (attrs || '') + '></div>';
   }
 
+  /** 発売前でも注文できる入口のURL（プロラインのボタンに直接貼る形） */
+  function earlyUrl(key) {
+    return new URL('./', location.href).href.replace(/\?.*$/, '') + '?uid=[[uid]]&name=[[snsname]]&k=' + key;
+  }
+
   function drawSettings() {
     var s = S.d.settings;
     view.innerHTML =
@@ -737,6 +742,17 @@
       (s.test_open ? '<span style="color:var(--red)">オン：販売期間の外でも、誰でも注文できます</span>' : 'オフ（ふだんはこちら）') + '</label>' +
       '<p class="help">オンにすると、販売開始の前でも注文して、決済やLINEの動きを確かめられます。オンのあいだは、お客様の画面にも赤い帯で「テスト中」と出ます。' +
       '<b>LINEでご案内を送る前に、必ずオフにしてください。</b></p></div>' +
+
+      '<p class="sec">発売前でも注文できる入口URL</p><div class="box">' +
+      (s.early_key
+        ? '<p class="help" style="margin:0 0 6px">このURLから開いた方は、<b>販売開始の前でも注文できます</b>。プロラインのボタンやメッセージに、そのまま貼ってください。</p>' +
+          '<textarea class="input" id="early_url" rows="3" readonly style="font-size:12.5px;line-height:1.5">' + esc(earlyUrl(s.early_key)) + '</textarea>' +
+          '<div class="ord__btns" style="margin-top:8px"><button class="btn btn--sm" id="early_copy">URLをコピー</button>' +
+          '<button class="btn btn--sm btn--ghost" id="early_renew">作り直す</button><button class="btn btn--sm btn--ghost" id="early_off">止める</button></div>'
+        : '<p class="help" style="margin:0 0 8px">いまは使っていません。作ると、販売開始の前でも注文できるURLができます。</p>' +
+          '<div class="btns" style="margin-top:0"><button class="btn btn--sm" id="early_on">入口URLを作る</button></div>') +
+      '<p class="help">お客様の画面は、ふつうの注文画面のままです（特別な言葉は出ません）。このURLの注文も販売数に数えます。受付の一時停止・販売終了・売り切れ・購入上限は、ふつうどおり効きます。' +
+      '<b>プロラインの「自作ページに転送」のURLを通すと、うしろの部分が消えて使えません。</b>このURLをボタンに直接入れてください。「作り直す」と、前のURLは使えなくなります。</p></div>' +
 
       '<p class="sec">受付の一時停止</p><div class="box"' + (s.pause ? ' style="border-color:var(--orange);background:#fff3e0"' : '') + '>' +
       '<label class="sw"><input type="checkbox" id="pause"' + (s.pause ? ' checked' : '') + '>' +
@@ -817,6 +833,20 @@
           if (!y) { box.checked = !on; return; }
           act('admin_settings_save', { settings: { pause: on, pause_text: $('#pause_text').value } }, on ? '受付を一時停止しました' : '受付を再開しました');
         });
+    };
+    if ($('#early_on')) $('#early_on').onclick = function () { act('admin_settings_save', { settings: { early: 'on' } }, '入口URLを作りました'); };
+    if ($('#early_copy')) $('#early_copy').onclick = function () {
+      var t = $('#early_url').value;
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(
+        function () { A.toast('URLをコピーしました'); }, function () { $('#early_url').select(); A.toast('長押しでコピーしてください'); });
+    };
+    if ($('#early_renew')) $('#early_renew').onclick = function () {
+      A.ask({ title: '入口URLを作り直しますか？', body: 'いまのURLは使えなくなります。プロラインに貼ったURLも、新しいものに貼りかえてください。', yes: '作り直す' })
+        .then(function (y) { if (y) act('admin_settings_save', { settings: { early: 'renew' } }, '入口URLを作り直しました'); });
+    };
+    if ($('#early_off')) $('#early_off').onclick = function () {
+      A.ask({ title: '入口URLを止めますか？', body: 'このURLから開いても、販売開始の前は注文できなくなります。', yes: '止める' })
+        .then(function (y) { if (y) act('admin_settings_save', { settings: { early: 'off' } }, '入口URLを止めました'); });
     };
     $('#testmode').onchange = function () {
       var on = this.checked, box = this;

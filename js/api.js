@@ -172,7 +172,16 @@
     });
   }
 
+  /* 発売前でも注文できる入口（URLの ?k=合言葉）。この端末が覚えて、メニューと注文のときにGASへ渡す。
+     お客様の画面には何も出さない */
+  var EARLY_K = (function () {
+    var k = (qs.get('k') || '').trim();
+    if (/^[0-9a-z]{6,40}$/i.test(k)) { try { localStorage.setItem('kotaya_k', k); } catch (e) {} return k; }
+    try { return localStorage.getItem('kotaya_k') || ''; } catch (e) { return ''; }
+  })();
+
   function api(action, data) {
+    if (EARLY_K && (action === 'state' || action === 'hold')) data = Object.assign({ k: EARLY_K }, data || {});
     if (MOCK) return wait(250).then(function () { return Mock.handle(action, data || {}); });
     return callGas(action, data, CONFIG.RETRY_COUNT);
   }
@@ -285,9 +294,11 @@
       return d.orders.filter(function (o) {
         if (o.product !== p.id || !ACTIVE[o.status]) return false;
         var t = jst(o.ordered_at);
-        return (!a || t >= a) && (!b || t <= b);
+        if (b && t > b) return false;
+        return !a || t >= a || (o.early && a - t <= 31 * 86400000);   // 発売前の入口からの注文も数える
       }).length;
     }
+    function earlyOk(d, k) { return !!d.settings.early_key && k === d.settings.early_key; }
 
     function remainOf(d, p) {
       var menu = (p.cap === '' || p.cap == null) ? Infinity : Number(p.cap) - sold(d, p);
@@ -299,10 +310,10 @@
       return Math.min(menu, byPool);
     }
 
-    function statusOf(d, p, uid) {
+    function statusOf(d, p, uid, early) {
       var now = new Date(), a = jst(p.open_at), b = jst(p.close_at), s = d.settings;
       if (!s.test_open && s.pause) return 'paused';
-      if (!s.test_open && a && now < a) return 'before';
+      if (!s.test_open && a && now < a && !early) return 'before';
       if (!s.test_open && b && now > b) return 'closed';
       var ss = saleState(d, p);
       if (ss.mode === 'resale_wait') return ss.waiting > 0 ? 'resale_wait' : 'soldout';
@@ -338,8 +349,8 @@
     function prefs(d) { return String(d.settings.extra_ship_prefs || '').split(/[,、\s]+/).filter(function (x) { return x; }); }
     function shipNote(d, p) { return (p && p.ship_note) || d.settings.ship_note_default || ''; }
 
-    function publicProduct(d, p, uid) {
-      var ss = saleState(d, p), r = ss.avail, st = statusOf(d, p, uid), mode = d.settings.remain_display;
+    function publicProduct(d, p, uid, early) {
+      var ss = saleState(d, p), r = ss.avail, st = statusOf(d, p, uid, early), mode = d.settings.remain_display;
       var show = st === 'open' && isFinite(r) && (mode === 'always' || (mode === 'few' && r <= 5));
       return {
         id: p.id, name: p.name, sub: p.sub, price: p.price, img: imgUrl(p.img_src), rice: !!p.rice, status: st,
@@ -410,7 +421,7 @@
                   allow_bank: s.allow_bank !== false, note_on: s.note_on !== false, gift_on: s.gift_on !== false, extra_prefs: prefs(d) },
           products: d.products.filter(function (p) { return p.published; })
             .sort(function (a, b) { return a.order - b.order; })
-            .map(function (p) { return publicProduct(d, p, q.uid); })
+            .map(function (p) { return publicProduct(d, p, q.uid, earlyOk(d, q.k)); })
             .filter(function (p) { return s.show_soldout !== false || p.status !== 'soldout'; }),
           pending: mine.filter(function (o) { return o.status === 'hold' || (o.status === 'bank_wait' && !o.bank_kana); })
             .map(function (o) { return publicOrder(d, o); }),
@@ -425,8 +436,10 @@
         if (!q.uid) return { ok: false, error: 'no_uid' };
         var p = d.products.filter(function (x) { return x.id === q.product && x.published; })[0];
         if (!p) return { ok: false, error: 'no_product' };
-        var st = statusOf(d, p, q.uid);
+        var early = earlyOk(d, q.k);
+        var st = statusOf(d, p, q.uid, early);
         if (st !== 'open') return { ok: false, error: st };
+        var isEarly = early && !d.settings.test_open && p.open_at && new Date() < jst(p.open_at);
         var need = ['name', 'kana', 'email', 'tel', 'zip', 'address'];
         for (var i = 0; i < need.length; i++) if (!String(q[need[i]] || '').trim()) return { ok: false, error: 'missing' };
         if (p.rice && q.rice !== '玄米' && q.rice !== '白米') return { ok: false, error: 'missing' };
@@ -451,6 +464,7 @@
           note: d.settings.note_on !== false ? String(q.note || '').trim().slice(0, 300) : '', gift: gift,
           warn: extra ? '追加送料の地域（' + extra + '）です。発送の前に、送料をお客様へご連絡ください' : ''
         };
+        if (isEarly) { o.early = true; note(o, 'お客様', '発売前の入口から'); }
         d.orders.push(o); markSoldout(d, p); save(d);
         var out = { ok: true, order: publicOrder(d, o) };
         if (o.pay === 'card') out.pay_url = p.pay_url || '';
@@ -601,6 +615,8 @@
         if (['always', 'few', 'none'].indexOf(s.remain_display) > -1) d.settings.remain_display = s.remain_display;
         if (s.test_open === true || s.test_open === false) d.settings.test_open = s.test_open;
         if (s.test_open === false) d.products.forEach(function (p) { p.soldout_at = ''; });
+        if (s.early === 'off') d.settings.early_key = '';
+        if ((s.early === 'on' && !d.settings.early_key) || s.early === 'renew') d.settings.early_key = Math.random().toString(36).slice(2, 14);
         ['pause', 'notice_on', 'allow_bank', 'show_soldout', 'note_on', 'gift_on'].forEach(function (k) { if (s[k] === true || s[k] === false) d.settings[k] = s[k]; });
         ['pause_text', 'notice_text', 'extra_ship_prefs', 'ship_note_default', 'sender_name', 'sender_zip', 'sender_address', 'sender_tel',
          'bank_bank', 'bank_branch', 'bank_type', 'bank_number', 'bank_holder'].forEach(function (k) { if (typeof s[k] === 'string') d.settings[k] = s[k].trim(); });
