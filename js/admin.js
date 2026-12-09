@@ -210,7 +210,7 @@
 
   var ST = {
     hold: ['カード決済待ち', 'wait'], bank_wait: ['入金待ち', 'wait'], paid: ['発送待ち', 'paid'],
-    shipped: ['発送済み', 'ship'], cancelled: ['取り消し', 'off'], expired: ['期限切れ', 'off']
+    shipped: ['発送済み', 'ship'], cancelled: ['取り消し', 'off'], expired: ['期限切れ', 'off'], refunded: ['キャンセル（返金済み）', 'off']
   };
 
   function count(st) { return S.d.orders.filter(function (o) { return o.status === st; }).length; }
@@ -392,7 +392,8 @@
     if (o.status === 'paid') b += btn('ship', o.id, '発送済みにする', '');
     if (o.status === 'shipped') b += btn('unship', o.id, '発送済みを取り消す', ' btn--ghost');
     if (o.status === 'expired' && o.pay === 'bank') b += btn('bank_ok', o.id, '期限のあとに入金があった', ' btn--ghost');
-    if (o.status === 'bank_wait' || o.status === 'paid' || o.status === 'hold') b += btn('cancel', o.id, 'ご注文を取り消す', ' btn--danger');
+    if (o.status === 'paid' || o.status === 'shipped') b += btn('refund', o.id, 'キャンセル（返金済み）にする', ' btn--danger');
+    if (o.status === 'bank_wait' || o.status === 'hold') b += btn('cancel', o.id, 'ご注文を取り消す', ' btn--danger');
     if (b) h += '<div class="ord__btns">' + b + '</div>';
     if (o.warn) h += '<div class="notice" style="margin-top:10px;font-size:14px"><strong>ご確認ください：</strong>' + esc(o.warn) + '</div>';
     if (o.log && o.log.length) h += '<p class="ord__log">' + o.log.map(function (l) {
@@ -428,6 +429,10 @@
     } else if (a === 'cancel') {
       A.ask({ title: 'このご注文を取り消しますか？', body: who + '<br>残りの数が1つ戻ります。お客様への連絡と返金は、別に行ってください。', yes: '取り消す' })
         .then(function (y) { if (y) act('admin_cancel', { order_id: id }, 'ご注文を取り消しました'); });
+    } else if (a === 'refund') {
+      A.ask({ title: 'キャンセル（返金済み）にしますか？', body: who + '<br><b>先にStripe（振込の方は口座）で返金を済ませてから</b>押してください。' +
+        'お客様のご注文確認の画面に「キャンセル（返金済み）」と出ます。数は「再販待ち」に戻ります。', yes: 'キャンセルにする' })
+        .then(function (y) { if (y) act('admin_cancel', { order_id: id, refund: true }, 'キャンセル（返金済み）にしました'); });
     }
   }
 

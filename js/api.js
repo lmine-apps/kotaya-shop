@@ -580,7 +580,8 @@
       admin_cancel: function (d, q) {
         var o = find(d, q.order_id);
         if (!o) return { ok: false, error: 'not_found' };
-        o.status = 'cancelled'; note(o, who(d, q.token), '取り消し'); save(d);
+        var refund = q.refund === true && (o.status === 'paid' || o.status === 'shipped');
+        o.status = refund ? 'refunded' : 'cancelled'; note(o, who(d, q.token), refund ? 'キャンセル（返金済み）' : '取り消し'); save(d);
         return { ok: true };
       },
 

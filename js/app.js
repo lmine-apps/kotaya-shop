@@ -577,7 +577,7 @@
 
   var LABEL = {
     hold: ['お支払いの確認中', 'wait'], bank_wait: ['ご入金待ち', 'wait'],
-    paid: ['発送の準備中', 'paid'], shipped: ['発送しました', 'ship']
+    paid: ['発送の準備中', 'paid'], shipped: ['発送しました', 'ship'], refunded: ['キャンセル（返金済み）', 'off']
   };
 
   /* 読み直してから出す */
@@ -645,7 +645,7 @@
     if (o.status === 'shipped' && o.shipped_at) L = [A.fmtDate(o.shipped_at).replace(/（.）$/, '') + 'に発送しました', 'ship'];
     var h ='<section class="card"><p style="margin:0 0 6px"><span class="badge badge--' + L[1] + '">' + L[0] + '</span></p>' +
       '<p class="card__title" style="margin-bottom:4px">' + esc(o.product_name) + (o.rice ? '（' + esc(o.rice) + '）' : '') + '</p>' +
-      track(o) + '<dl class="rows">' +
+      (o.status === 'refunded' ? '' : track(o)) + '<dl class="rows">' +
       row('ご注文番号', '<span class="num">' + esc(o.id) + '</span>') +
       row('ご注文日', A.fmtDate(o.ordered_at)) +
       row('金額', yen(o.price) + '<span style="font-weight:500;font-size:13px">（' + esc(CONFIG.TEXT.price_note) + '）</span>') +
@@ -676,6 +676,8 @@
           '<div class="btns"><button type="button" class="btn btn--sm" data-go="' + esc(o.id) + '">振込完了を連絡する</button></div>';
       }
     }
+    if (o.status === 'refunded') h += '<p class="small">このご注文はキャンセルとなり、ご返金の手続きをいたしました。' +
+      (o.pay === 'card' ? 'カード会社によって、明細に反映されるまでお時間がかかる場合があります。' : '') + 'ご不明な点は、公式LINEからお問い合わせください。</p>';
     if (o.status === 'paid') h += '<p class="small">' + esc(o.ship_note || '年内に順次発送します。') + '発送しましたら、この画面の表示が「発送しました」に変わります。</p>';
     return h + '</section>';
   }
