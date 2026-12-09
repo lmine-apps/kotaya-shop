@@ -27,8 +27,14 @@
   function load(first) {
     return A.api('state', { uid: S.uid }).then(function (r) {
       if (!r.ok) throw new Error(r.error);
+      var was = S.data, at = Date.now();
+      // 受付開始の時刻（サーバーの時計で数えた残り時間 → この端末の時刻に直す）
+      (r.products || []).forEach(function (p) { p.open_ms = p.opens_in == null ? null : at + Number(p.opens_in); });
       S.data = r;
       $('#testbar').hidden = !r.test_mode;
+      if (!first && was && $('#picks') && (r.products || []).some(function (p) {
+        return p.status === 'open' && (was.products || []).some(function (q) { return q.id === p.id && q.status === 'before'; });
+      })) A.toast('受付が始まりました。メニューをお選びください');
       if (first) {
         if (r.last) S.form = Object.assign({}, r.last);
         var wantNew = A.qs.get('new') === '1' || !!A.qs.get('p');
@@ -77,6 +83,7 @@
     drawPicks();
     drawForm();
     bindOrdersLink();
+    startOpenWatch();
     clearTimeout(S.poll);
     // 残りの数の自動更新。みんなが同じ瞬間に読みに来ないよう、間隔を人ごとにばらす。画面を見ていないときは休む
     (function next() {
@@ -87,6 +94,39 @@
       }, CONFIG.POLL_INTERVAL * (0.75 + Math.random() * 0.5));
     })();
   }
+
+  /* ---- 受付開始までのカウントダウン ----
+   * 0になったら、更新ボタンを押さなくても自動で読み直して、そのまま選べるようにする。
+   * 待っている方が同じ瞬間にいっせいに読みに来ないよう、読み直す時刻を人ごとに0.3〜4秒ばらす。
+   * サーバーの時計とわずかにずれて、まだ「受付前」と返ってきたら、少しおいてもう一度（最大8回） */
+  function cdText(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600),
+        m = Math.floor(s % 3600 / 60), z = function (n) { return ('0' + n).slice(-2); };
+    return (d ? d + '日 ' : '') + (d || h ? h + '時間 ' : '') + z(m) + '分 ' + z(s % 60) + '秒';
+  }
+  function startOpenWatch() {
+    clearInterval(S.cd); clearTimeout(S.cdLoad);
+    var tries = 0, waiting = false;
+    S.cd = setInterval(function () {
+      if (!$('#picks')) { clearInterval(S.cd); clearTimeout(S.cdLoad); return; }
+      var now = Date.now(), due = false;
+      $all('[data-cd]').forEach(function (el) {
+        var left = Number(el.getAttribute('data-cd')) - now;
+        el.textContent = left > 0 ? cdText(left) : 'まもなく受付開始です…';
+        if (left <= 0) due = true;
+      });
+      if (!due) { tries = 0; return; }
+      if (waiting || tries >= 8) return;
+      waiting = true; tries++;
+      S.cdLoad = setTimeout(function () {
+        load(false).then(function () { waiting = false; }, function () { waiting = false; });
+      }, (tries === 1 ? 300 + Math.random() * 3700 : 2500 + Math.random() * 2500));
+    }, 1000);
+  }
+  // スマホを閉じていて戻ってきたら、すぐ最新に（受付開始をまたいでいても選べるように）
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && $('#picks') && S.data) load(false);
+  });
 
   /** お知らせ欄（管理アプリでオンにしたとき） */
   function noticeBox() {
@@ -135,7 +175,8 @@
     box.innerHTML = S.data.products.map(function (p) {
       var off = p.status !== 'open', on = p.id === S.picked;
       var sub = lines(p.sub);
-      if (p.status === 'before') sub += '<br>' + esc(p.open_label) + ' から受付';
+      if (p.status === 'before') sub += '<br>' + esc(p.open_label) + ' から受付' +
+        (p.open_ms ? '<br><span class="pick__cd">受付開始まで あと <b class="num" data-cd="' + p.open_ms + '">' + cdText(p.open_ms - Date.now()) + '</b></span>' : '');
       if (p.status === 'resale_wait') sub += '<br><span class="pick__note">' + esc(p.resale_label) + ' から再販します</span>';
       if (p.status === 'limit') sub += '<br>お一人さま' + p.limit + '個までの商品です。ご購入ありがとうございます。';
       else if (p.limit) sub += '<br><span class="pick__note">お一人さま ' + p.limit + '個まで</span>';

@@ -356,6 +356,7 @@
         id: p.id, name: p.name, sub: p.sub, price: p.price, img: imgUrl(p.img_src), rice: !!p.rice, status: st,
         remain: show ? r : null,
         open_label: fmtDate(p.open_at, true), close_label: fmtDate(p.close_at, true),
+        opens_in: st === 'before' ? Math.max(0, jst(p.open_at) - new Date()) : null,
         ship_note: shipNote(d, p), limit: Number(p.limit) > 0 ? Number(p.limit) : 0,
         resale_label: st === 'resale_wait' ? fmtDate(ss.at, true) : '', resale: ss.mode === 'resale' && st === 'open'
       };
