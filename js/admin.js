@@ -213,6 +213,10 @@
     shipped: ['発送済み', 'ship'], cancelled: ['取り消し', 'off'], expired: ['期限切れ', 'off'], refunded: ['キャンセル（返金済み）', 'off']
   };
 
+  // 再販待ちを売りに出す前の確認（2026-12-09：決済の知らせが届かず「期限切れ」になった支払い済みの方の分を、売ってしまったため）
+  var STRIPE_CHECK = '<b>⚠️ 先に、Stripe・プロラインの決済と、「期限切れ」のカード注文を照らし合わせてください。</b><br>' +
+    '支払い済みなのに期限切れになっている方がいたら、その方を「支払い済み」に戻してから売りに出します。';
+
   function count(st) { return S.d.orders.filter(function (o) { return o.status === st; }).length; }
 
   function drawOrders() {
@@ -224,13 +228,6 @@
     /* 同じ方の「発送待ち」が2件以上あれば、まとめて送れるように印をつける */
     var same = {};
     os.forEach(function (o) { if (o.status === 'paid') { var k = o.uid + '|' + o.zip + '|' + o.address; same[k] = (same[k] || 0) + 1; } });
-
-    var q = S.q.trim();
-    var list = os.filter(function (o) {
-      if (S.filter !== 'all' && o.status !== S.filter) return false;
-      if (!q) return true;
-      return [o.id, o.name, o.kana, o.tel, o.address, o.bank_kana, o.product_name].join(' ').indexOf(q) > -1;
-    });
 
     view.innerHTML =
       '<div class="tiles">' +
@@ -245,7 +242,31 @@
         var n = c[0] === 'all' ? os.length : count(c[0]);
         return '<button class="chip' + (S.filter === c[0] ? ' is-on' : '') + '" data-f="' + c[0] + '">' + c[1] + '<span class="num">' + n + '</span></button>';
       }).join('') + '</div>' +
-      '<div class="field"><input class="input" id="q" placeholder="お名前・電話・注文番号でさがす" value="' + esc(S.q) + '"></div>' +
+      '<div class="field"><input class="input" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="お名前・電話・注文番号でさがす" value="' + esc(S.q) + '"></div>' +
+      '<div id="olist"></div>';
+
+    $all('.chip').forEach(function (c) { c.onclick = function () { S.filter = c.getAttribute('data-f'); S.sel = {}; drawOrders(); }; });
+    // 検索窓は作り直さない（作り直すと、日本語の入力中に文字が二重になったり、画面が飛んだりする）。
+    // 一覧だけを描き直し、変換中（未確定）のあいだは待つ
+    var qi = $('#q'), qt = null, composing = false;
+    function onQ() { clearTimeout(qt); qt = setTimeout(function () { if (S.q !== qi.value) { S.q = qi.value; drawOrderList(same); } }, 150); }
+    qi.addEventListener('compositionstart', function () { composing = true; });
+    qi.addEventListener('compositionend', function () { composing = false; onQ(); });
+    qi.addEventListener('input', function (e) { if (!composing && !e.isComposing) onQ(); });
+    drawOrderList(same);
+  }
+
+  /** ご注文の一覧の部分だけを描きます（検索窓より下） */
+  function drawOrderList(same) {
+    var box = $('#olist');
+    if (!box) return;
+    var q = S.q.trim();
+    var list = S.d.orders.filter(function (o) {
+      if (S.filter !== 'all' && o.status !== S.filter) return false;
+      if (!q) return true;
+      return [o.id, o.name, o.kana, o.tel, o.address, o.bank_kana, o.product_name].join(' ').indexOf(q) > -1;
+    });
+    box.innerHTML =
       (S.filter === 'paid' && list.length
         ? '<div class="tools"><button class="btn btn--sm btn--ghost" id="csv-sjis">📦 送り状用CSV（送り状ソフト用）</button>' +
           '<button class="btn btn--sm btn--ghost" id="csv-utf8">📄 一覧CSV（Excel用）</button></div>' +
@@ -257,14 +278,8 @@
         ? '<div class="bulk"><label><input type="checkbox" id="selall">ぜんぶ選ぶ</label>' +
           '<button class="btn btn--sm" id="shipmany" disabled>選んだ 0 件を発送済みにする</button></div>' : '');
 
-    $all('.chip').forEach(function (c) { c.onclick = function () { S.filter = c.getAttribute('data-f'); S.sel = {}; drawOrders(); }; });
     if ($('#selall')) bindBulk(list);
-    var qi = $('#q');
-    qi.oninput = function () {
-      S.q = qi.value; var pos = qi.selectionStart;
-      drawOrders(); var n = $('#q'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {}
-    };
-    $all('[data-act]').forEach(function (b) { b.onclick = function () { doAct(b.getAttribute('data-act'), b.getAttribute('data-id')); }; });
+    $all('[data-act]', box).forEach(function (b) { b.onclick = function () { doAct(b.getAttribute('data-act'), b.getAttribute('data-id')); }; });
   }
 
   /* ---- まとめて発送済み・送り状のCSV ---- */
@@ -600,7 +615,7 @@
     $all('[data-unfreeze]').forEach(function (b) {
       b.onclick = function () {
         var id = b.closest('details').getAttribute('data-pid');
-        A.ask({ title: 'ふつうの販売に戻しますか？', body: '売り切れの記録を消します。いま残っている数（再販待ちの分も）を、すぐに売ります。再販の予約も消えます。', yes: '戻す' })
+        A.ask({ title: 'ふつうの販売に戻しますか？', body: '売り切れの記録を消します。いま残っている数（再販待ちの分も）を、すぐに売ります。再販の予約も消えます。<br><br>' + STRIPE_CHECK, yes: '戻す' })
           .then(function (y) { if (y) act('admin_product_unfreeze', { id: id }, 'ふつうの販売に戻しました'); });
       };
     });
@@ -635,6 +650,12 @@
         if (p.resale_on && !p.resale_at) return A.toast('再販の開始（日時）を入れてください');
         if (p.resale_on && p.resale_at && p.close_at && p.resale_at > p.close_at) return A.toast('再販の開始が、販売終了より後になっています。販売期間ものばしてください');
         if (p.resale_on !== true && p.resale_on !== false) { delete p.resale_at; delete p.resale_cap; }
+        // 売り切れのあと（再販待ちがある商品）を保存するときは、Stripeとの照らし合わせを一度うながす
+        var cur = S.d.products.filter(function (x) { return x.id === p.id; })[0];
+        if (cur && cur.sale_mode && cur.sale_mode !== 'normal') {
+          return A.ask({ title: '保存する前に', body: 'この商品は売り切れのあとで、戻った分は「再販待ち」になっています。販売数や再販を変えると、その分が売られます。<br><br>' + STRIPE_CHECK, yes: '確認した。保存する' })
+            .then(function (y) { if (y) act('admin_product_save', { product: p }, '保存しました'); });
+        }
         act('admin_product_save', { product: p }, '保存しました');
       };
     });
